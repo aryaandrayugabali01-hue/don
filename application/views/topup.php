@@ -1,0 +1,3 @@
+<section class="page-heading"><span class="eyebrow">DOMPET DONASIKITA</span><h1>Top up saldo</h1><p>Isi saldo melalui pembayaran QRIS agar dapat digunakan untuk berdonasi.</p></section>
+<div class="notice-card"><div class="notice-icon">◷</div><div><h2>Integrasi pembayaran sedang disiapkan</h2><p>Form top up akan diaktifkan setelah endpoint invoice, format respons, aturan tanda tangan webhook, dan kredensial merchant Dipayuk diverifikasi. Belum ada pembayaran yang akan dibuat oleh halaman ini.</p><span class="status-pill pending">Menunggu verifikasi API merchant</span></div></div>
+<a class="back-link" href="/wallet">← Kembali ke saldo</a>
