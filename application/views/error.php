@@ -1,0 +1,1 @@
+<section class="empty-state"><div class="empty-icon">!</div><h1><?= e($title ?? 'Terjadi kesalahan') ?></h1><p><?= e($message ?? 'Permintaan tidak dapat diproses.') ?></p><a class="button button-primary" href="/login">Kembali ke login</a></section>
