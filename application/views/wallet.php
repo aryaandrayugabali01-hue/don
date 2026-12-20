@@ -1,0 +1,7 @@
+<section class="page-heading"><span class="eyebrow">AKUN DONATUR</span><h1>Saldo saya</h1><p>Halo, <?= e($user['display_name']) ?>. Berikut ringkasan saldo dan aktivitas Anda.</p></section>
+<section class="wallet-card"><div><span class="wallet-caption">SALDO TERSEDIA</span><div class="wallet-balance">Rp<?= number_format($balance, 0, ',', '.') ?></div><span class="wallet-caption">Saldo tercatat dalam Rupiah</span></div><a class="button button-light" href="/topup">＋ Top up saldo</a></section>
+<section class="section"><div class="section-heading"><div><span class="eyebrow">AKTIVITAS AKUN</span><h2>Riwayat transaksi</h2></div></div>
+  <?php if (!$transactions): ?><div class="empty-state compact"><h3>Belum ada transaksi</h3><p>Riwayat top up dan donasi akan muncul setelah transaksi pertama.</p></div><?php else: ?>
+    <div class="transaction-list"><?php foreach ($transactions as $transaction): ?><div class="transaction-row"><div class="transaction-icon"><?= $transaction['direction'] === 'CREDIT' ? '↙' : '↗' ?></div><div class="transaction-detail"><strong><?= e($transaction['description']) ?></strong><span><?= e(date('d M Y, H:i', strtotime($transaction['created_at']))) ?> WIB</span></div><strong class="transaction-amount <?= $transaction['direction'] === 'CREDIT' ? 'positive' : 'negative' ?>"><?= $transaction['direction'] === 'CREDIT' ? '+' : '-' ?>Rp<?= number_format((int)$transaction['amount'], 0, ',', '.') ?></strong></div><?php endforeach; ?></div>
+  <?php endif; ?>
+</section>
