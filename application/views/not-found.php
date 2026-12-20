@@ -1,0 +1,1 @@
+<section class="empty-state"><div class="empty-icon">?</div><h1>Halaman tidak ditemukan</h1><p>Alamat yang Anda buka tidak tersedia.</p><a class="button button-primary" href="/">Kembali ke beranda</a></section>
