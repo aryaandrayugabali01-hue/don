@@ -1,118 +1,704 @@
 (() => {
-'use strict';
-const $ = s => document.querySelector(s);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = v => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(v||0));
-const path = location.pathname.replace(/\/+$/,'') || '/';
-const query = new URLSearchParams(location.search);
-const images = ['/dist/assets/images/Rectangle 2220.jpg','/dist/assets/images/Rectangle 2225.jpg','/dist/assets/images/Rectangle 2225-1.jpg','/dist/assets/images/Rectangle 2225-2.jpg','/dist/assets/images/Rectangle 2225-3.jpg','/dist/assets/images/Rectangle 2225-4.jpg'];
-let auth={user:null,csrfToken:null}, wallet={balance:0,transactions:[]}, campaigns=[];
-async function api(url,opt={}) {
- const headers=new Headers(opt.headers||{});
- if(opt.body&&!headers.has('content-type')) headers.set('content-type','application/json');
- if(auth.csrfToken&&opt.method&&opt.method.toUpperCase()!=='GET') headers.set('x-csrf-token',auth.csrfToken);
- const res=await fetch(url,{credentials:'same-origin',cache:'no-store',...opt,headers});
- const body=await res.json().catch(()=>({}));
- if(!res.ok) throw new Error(body.error||('Permintaan gagal ('+res.status+').'));
- return body;
-}
-const style=document.createElement('style');
-style.textContent=':root{--g:#65a30d;--d:#365314;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb}*{box-sizing:border-box}body{margin:0;background:#f8faf5;color:var(--ink);font-family:Poppins,system-ui,sans-serif}.dk{max-width:640px;min-height:100vh;margin:auto;background:#fff;padding-bottom:80px}.head{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}.brand{color:var(--d);font-weight:800;text-decoration:none}.head nav{display:flex;align-items:center;gap:10px;font-size:12px}.head nav a,.foot a{color:#4b5563;text-decoration:none}.content{padding:20px 18px 26px}.hero{border-radius:22px;background:#d9f99d;padding:22px;display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center}.hero h1{font-size:25px;line-height:1.2;color:var(--d);margin:8px 0}.hero p{font-size:12px;color:#4d6b2a;line-height:1.6}.hero img{width:100px;max-height:140px;object-fit:contain}.eyebrow{font-size:10px;letter-spacing:1px;font-weight:800;color:var(--g)}.title{font-size:22px;line-height:1.3;margin:6px 0 12px}.section{margin-top:25px}.section h2{font-size:18px;margin:6px 0 12px}.muted{font-size:12px;color:var(--muted);line-height:1.6}.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:99px;background:var(--g);color:white;text-decoration:none;padding:11px 17px;font-size:12px;font-weight:700;cursor:pointer}.btn.alt{background:#ecfccb;color:var(--d)}.btn[disabled]{opacity:.45;cursor:not-allowed}.chips,.actions{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);border-radius:99px;padding:8px 12px;font-size:11px;text-decoration:none;color:#4b5563}.campaign{display:grid;grid-template-columns:105px 1fr;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.campaign img{width:105px;height:105px;border-radius:13px;object-fit:cover;background:#ecfccb}.campaign h3{font-size:13px;line-height:1.4;margin:5px 0}.campaign p{font-size:10px;color:var(--muted);margin:5px 0}.bar{height:7px;border-radius:99px;background:#e5e7eb;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:#84cc16}.stats{display:flex;justify-content:space-between;gap:5px;font-size:10px;color:var(--muted)}.badge{display:inline-block;background:#fff1cc;border:1px solid #f5d88a;color:#855b00;border-radius:7px;padding:4px 7px;font-size:9px;font-weight:800}.notice{padding:12px 14px;border:1px solid #f4d58d;border-radius:12px;background:#fffbeb;color:#805b12;font-size:12px;line-height:1.6;margin:12px 0}.card{border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}.cover{width:100%;height:180px;object-fit:cover;border-radius:14px;background:#ecfccb}.field{display:grid;gap:6px;margin:12px 0;font-size:12px;font-weight:600}.field input,.field textarea{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:11px;font:inherit}.field textarea{min-height:80px}.balance{border-radius:17px;background:var(--d);padding:20px;color:#fff;margin:13px 0}.balance small{font-size:10px;color:#d9f99d}.balance strong{display:block;font-size:27px;margin-top:5px}.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}.positive{color:#4d7c0f;font-weight:800}.negative{color:#b91c1c;font-weight:800}.empty{text-align:center;padding:28px 12px;border:1px dashed #d1d5db;border-radius:14px;color:var(--muted);font-size:12px}.error{padding:11px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;font-size:12px}.foot{padding:20px 18px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}.foot a{margin-right:10px}.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(640px,100%);background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:12}.bottom a{text-align:center;text-decoration:none;color:#4b5563;font-size:10px}.bottom b{display:block;font-size:17px;margin-bottom:2px}@media(min-width:640px){.dk{border-inline:1px solid #f3f4f6}.content{padding:24px}}';
-document.head.appendChild(style);
-function shell(title,body){
- document.title=title+' | DonasiKita';
- document.body.innerHTML='<div class="dk"><header class="head"><a class="brand" href="/">♥ DonasiKita</a><nav><a href="/kategori">Kampanye</a>'+(auth.user?'<a href="/wallet">'+money(wallet.balance)+'</a><a href="/akun">'+esc(auth.user.display_name||'Akun')+'</a>':'<a class="btn" href="/login">Masuk</a>')+'</nav></header><main class="content">'+body+'</main><footer class="foot">DonasiKita · Kebaikan yang tercatat dan transparan.<div style="margin-top:8px"><a href="/faq">Bantuan</a><a href="/syarat-ketentuan">Syarat & Ketentuan</a><a href="/tentang">Tentang</a></div></footer></div><nav class="bottom"><a href="/"><b>⌂</b>Beranda</a><a href="/kategori"><b>▦</b>Kampanye</a><a href="/riwayat"><b>◷</b>Riwayat</a><a href="'+(auth.user?'/akun':'/login')+'"><b>◎</b>Akun</a></nav>';
-}
-function card(c,i){
- const pct=c.target_amount>0?Math.min(100,Math.round(Number(c.collected_amount||0)/Number(c.target_amount)*100)):0;
- return '<a class="campaign" href="/campaign/'+encodeURIComponent(c.slug)+'"><img loading="lazy" src="'+images[i%images.length]+'" alt="'+esc(c.title)+'"><div>'+(c.is_simulation?'<span class="badge">SIMULASI · DATA CONTOH</span>':'')+'<h3>'+esc(c.title)+'</h3><p>'+esc(c.summary||'')+'</p><div class="bar"><span style="width:'+pct+'%"></span></div><div class="stats"><strong>'+money(c.collected_amount)+'</strong><span>Target '+money(c.target_amount)+'</span></div></div></a>';
-}
-function home(){
- shell('Beranda','<section class="hero"><div><span class="eyebrow">BERSAMA HADIRKAN HARAPAN</span><h1>Kita Bantu Sesama di DonasiKita</h1><p>Temukan kampanye, pantau progres, dan salurkan bantuan melalui saldo akun.</p><a class="btn" href="/kategori">Jelajahi kampanye</a></div><img src="/dist/assets/images/Banner.svg" alt="DonasiKita"></section><section class="section"><span class="eyebrow">PILIH KEPEDULIANMU</span><h2>Kategori kampanye</h2><div class="chips">'+['Kemanusiaan','Pendidikan','Kesehatan','Lingkungan','Pemberdayaan'].map(v=>'<a class="chip" href="/kategori?category='+encodeURIComponent(v)+'">'+v+'</a>').join('')+'</div></section><section class="section" id="kampanye"><span class="eyebrow">KAMPANYE TERSEDIA</span><h2>Kampanye pilihan</h2><p class="muted">Kampanye bertanda SIMULASI hanya data evaluasi dan tidak menerima donasi.</p>'+(campaigns.length?campaigns.map(card).join(''):'<div class="empty">Belum ada kampanye aktif.</div>')+'</section>');
-}
-function category(){
- const category=query.get('category')||(path.includes('kemanusiaan')?'Kemanusiaan':'');
- const rows=category?campaigns.filter(c=>String(c.category||'').toLowerCase().includes(category.toLowerCase())):campaigns;
- shell('Kategori Kampanye','<span class="eyebrow">JELAJAHI</span><h1 class="title">'+(category?'Kampanye '+esc(category):'Semua Kampanye')+'</h1><div class="chips"><a class="chip" href="/kategori">Semua</a>'+['Kemanusiaan','Pendidikan','Kesehatan','Lingkungan','Pemberdayaan'].map(v=>'<a class="chip" href="/kategori?category='+encodeURIComponent(v)+'">'+v+'</a>').join('')+'</div>'+(rows.length?rows.map(card).join(''):'<div class="empty">Belum ada kampanye pada kategori ini.</div>'));
-}
-async function detail(){
- const seg=path.split('/').filter(Boolean), slug=decodeURIComponent(seg[1]||query.get('slug')||'');
- let c=campaigns.find(x=>x.slug===slug);
- if(slug){try{const d=await api('/api/campaigns/'+encodeURIComponent(slug));if(d.campaign)c=d.campaign;}catch(e){if(!c){shell('Kampanye','<div class="error">'+esc(e.message)+'</div>');return;}}}
- if(!c){shell('Pilih Kampanye','<h1 class="title">Pilih kampanye</h1>'+(campaigns.length?campaigns.map(card).join(''):'<div class="empty">Belum ada kampanye aktif.</div>'));return;}
- const pct=c.target_amount>0?Math.min(100,Math.round(Number(c.collected_amount||0)/Number(c.target_amount)*100)):0, locked=c.is_simulation===true, idx=Math.max(0,campaigns.findIndex(x=>x.slug===c.slug));
- shell('Detail Kampanye','<span class="eyebrow">'+esc(c.category||'Kampanye')+'</span><h1 class="title">'+esc(c.title)+'</h1>'+(locked?'<p><span class="badge">SIMULASI · DATA CONTOH</span></p>':'')+'<img class="cover" src="'+images[idx%images.length]+'" alt="'+esc(c.title)+'"><div class="card"><div class="stats"><strong>'+money(c.collected_amount)+' terkumpul</strong><span>Target '+money(c.target_amount)+'</span></div><div class="bar"><span style="width:'+pct+'%"></span></div><p class="muted">'+esc(c.summary||'')+'</p></div><section class="section"><h2>Cerita kampanye</h2><p>'+esc(c.description||c.summary||'').replace(/\n/g,'<br>')+'</p><a class="chip" href="/campaign/'+encodeURIComponent(c.slug)+'/cerita">Baca cerita kampanye</a></section>'+(locked?'<div class="notice">Kampanye simulasi ini hanya untuk evaluasi. Donasi dinonaktifkan di halaman dan database menolak transaksi untuk kampanye simulasi.</div>':'<div class="actions"><a class="btn" href="/donasi?slug='+encodeURIComponent(c.slug)+'">Donasi menggunakan saldo</a>'+(auth.user?'<a class="btn alt" href="/wallet">Lihat saldo</a>':'<a class="btn alt" href="/login">Masuk untuk berdonasi</a>')+'</div>'));
-}
-function showError(message){const box=$('#form-error');if(box)box.innerHTML='<div class="error">'+esc(message)+'</div>';}
-function donatePage(){
- const slug=query.get('slug')||'', c=campaigns.find(x=>x.slug===slug);
- if(!auth.user){shell('Donasi','<h1 class="title">Masuk untuk berdonasi</h1><p class="muted">Donasi diproses melalui saldo akun.</p><a class="btn" href="/login">Masuk dengan Google</a>');return;}
- if(!c){shell('Donasi','<h1 class="title">Pilih kampanye</h1>'+campaigns.map(card).join(''));return;}
- if(c.is_simulation===true){shell('Donasi','<span class="badge">SIMULASI · DATA CONTOH</span><h1 class="title">'+esc(c.title)+'</h1><div class="notice">Kampanye simulasi tidak dapat menerima donasi. Pilih kampanye aktif non-simulasi.</div><a class="btn alt" href="/kategori">Kembali</a>');return;}
- shell('Donasi','<span class="eyebrow">DONASI MELALUI SALDO</span><h1 class="title">'+esc(c.title)+'</h1><div class="balance"><small>SALDO TERSEDIA</small><strong>'+money(wallet.balance)+'</strong><a href="/wallet" style="color:#d9f99d;font-size:11px">Lihat riwayat saldo</a></div><form id="donation-form"><label class="field">Nominal donasi (Rp)<input type="number" name="amount" min="1000" max="100000000" step="1000" value="10000" required></label><label class="field">Pesan atau doa (opsional)<textarea name="message" maxlength="1000"></textarea></label><label class="field"><span><input type="checkbox" name="anonymous" value="1"> Tampilkan sebagai anonim</span></label><div id="form-error"></div><button class="btn" type="submit">Lanjutkan konfirmasi</button></form>');
- $('#donation-form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget), amount=Number(f.get('amount'));if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000){showError('Nominal harus Rp1.000 sampai Rp100.000.000.');return;}const u=new URL('/konfirmasi-donasi',location.origin);u.searchParams.set('slug',c.slug);u.searchParams.set('amount',String(amount));u.searchParams.set('message',String(f.get('message')||'').slice(0,1000));u.searchParams.set('anonymous',f.get('anonymous')?'1':'0');location.href=u;});
-}
-function confirmDonation(){
- const slug=query.get('slug')||'', c=campaigns.find(x=>x.slug===slug), amount=Number(query.get('amount')||0);
- if(!auth.user){shell('Konfirmasi Donasi','<h1 class="title">Sesi diperlukan</h1><a class="btn" href="/login">Masuk dengan Google</a>');return;}
- if(!c||c.is_simulation===true){shell('Konfirmasi Donasi','<div class="notice">Kampanye tidak ditemukan atau merupakan data simulasi. Donasi tidak dapat diproses.</div><a class="btn alt" href="/kategori">Kembali ke kampanye</a>');return;}
- if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000){shell('Konfirmasi Donasi','<div class="error">Nominal donasi tidak valid.</div><a class="btn" href="/donasi?slug='+encodeURIComponent(slug)+'">Kembali</a>');return;}
- shell('Konfirmasi Donasi','<span class="eyebrow">LANGKAH TERAKHIR</span><h1 class="title">Konfirmasi donasi</h1><div class="card"><p class="muted">Kampanye</p><strong>'+esc(c.title)+'</strong><div class="row"><span>Nominal donasi</span><strong>'+money(amount)+'</strong></div><div class="row"><span>Saldo tersedia</span><strong>'+money(wallet.balance)+'</strong></div><div class="row"><span>Sisa saldo</span><strong>'+money(Number(wallet.balance)-amount)+'</strong></div></div><div id="form-error"></div><button id="confirm" class="btn" '+(amount>Number(wallet.balance)?'disabled':'')+'>Konfirmasi dan donasi</button><p class="muted">Saldo diproses atomik pada database. Saldo negatif dan transaksi duplikat dicegah.</p>');
- $('#confirm').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Memproses…';try{const r=await api('/api/donations',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({slug:slug,amount:amount,message:query.get('message')||'',anonymous:query.get('anonymous')==='1'})});location.href='/donasi/berhasil?id='+encodeURIComponent(r.id||'');}catch(err){showError(err.message);b.disabled=amount>Number(wallet.balance);b.textContent='Konfirmasi dan donasi';}});
-}
-function walletPage(){
- const tx=wallet.transactions||[];
- shell('Saldo dan Riwayat','<span class="eyebrow">DOMPET DONATUR</span><h1 class="title">Saldo dan riwayat</h1><div class="balance"><small>SALDO TERSEDIA</small><strong>'+money(wallet.balance)+'</strong><p class="muted" style="color:#e5f5d1">Saldo berasal dari ledger server.</p></div><div class="actions"><a class="btn" href="/kategori">Pilih kampanye</a><a class="btn alt" href="/pembayaran">Top up saldo</a></div><div class="notice">Top up QRIS/Virtual Account belum aktif karena integrasi merchant Dipayuk belum diverifikasi. Tidak ada pembayaran yang dibuat dari halaman ini.</div><section class="section"><h2>Riwayat transaksi</h2>'+(tx.length?tx.map(t=>'<div class="row"><div><strong>'+esc(t.note||t.entry_type||'Aktivitas saldo')+'</strong><div class="muted">'+esc(t.created_at||'')+'</div></div><strong class="'+(t.direction==='CREDIT'?'positive':'negative')+'">'+(t.direction==='CREDIT'?'+':'−')+money(t.amount)+'</strong></div>').join(''):'<div class="empty">Belum ada transaksi pada akun ini.</div>')+'</section>');
-}
-function accountPage(edit){
- const u=auth.user;
- if(!u){shell('Akun','<h1 class="title">Akun memerlukan login</h1><a class="btn" href="/login">Masuk dengan Google</a>');return;}
- const identity='<div class="card"><strong>'+esc(u.display_name||'Donatur')+'</strong><p class="muted">'+esc(u.email||'')+'</p><span class="badge">'+(u.role==='admin'?'ADMIN':'DONATUR')+'</span></div>';
- if(edit){shell('Profil', '<h1 class="title">Profil akun</h1>'+identity+'<div class="notice">Nama dan email disinkronkan dari Google. Worker belum menyediakan endpoint perubahan profil, sehingga informasi ini hanya ditampilkan sebagai data akun.</div><a class="btn alt" href="/akun">Kembali ke akun</a>');return;}
- shell('Akun Saya','<h1 class="title">Akun saya</h1>'+identity+'<div class="card"><a class="row" href="/profil">Profil akun ›</a><a class="row" href="/wallet">Saldo dan riwayat transaksi ›</a><a class="row" href="/faq">Pusat bantuan ›</a><a class="row" href="/syarat-ketentuan">Syarat dan ketentuan ›</a><a class="row" href="/tentang">Tentang DonasiKita ›</a></div>'+(u.role==='admin'?'<a class="btn alt" href="/admin">Panel Admin</a>':'')+'<form method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(auth.csrfToken||'')+'"><button class="btn alt" type="submit">Keluar dari akun</button></form>');
-}
-function authPage(register){
- shell(register?'Daftar':'Masuk','<div class="card" style="text-align:center;padding:25px 16px"><img src="/dist/assets/images/Vector.png" width="56" height="56" alt="Logo"><span class="eyebrow">'+(register?'BUAT AKUN DONATUR':'SELAMAT DATANG KEMBALI')+'</span><h1 class="title">'+(register?'Bergabung dengan DonasiKita':'Masuk ke DonasiKita')+'</h1><p class="muted">Gunakan Google untuk masuk. Akun donatur dibuat otomatis pada login pertama. Hak Admin hanya diberikan pada email yang ditetapkan di konfigurasi Worker.</p><a class="btn" href="/auth/google" style="width:100%">Lanjutkan dengan Google</a><p class="muted">'+(register?'Sudah memiliki akun? ':'Belum memiliki akun? ')+'<a href="'+(register?'/login':'/daftar')+'">'+(register?'Masuk':'Daftar')+'</a></p></div>');
-}
-function infoPage(title,html){shell(title,'<span class="eyebrow">DONASIKITA</span><h1 class="title">'+esc(title)+'</h1><div class="static">'+(html||'<p class="muted">Informasi belum tersedia.</p>')+'</div>');}
-async function paymentPage(success){
- if(success){
-  if(!auth.user){authPage(false);return;}
-  const id=query.get('id')||'';
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){shell('Status donasi','<div class="notice">Referensi donasi tidak valid.</div><a class="btn" href="/riwayat">Lihat riwayat</a>');return;}
-  try{
-   const receipt=await api('/api/donations/'+encodeURIComponent(id));
-   const d=receipt.donation;
-   if(!d){shell('Status donasi','<div class="notice">Transaksi tidak ditemukan atau bukan milik akun ini.</div><a class="btn" href="/riwayat">Kembali ke riwayat</a>');return;}
-   if(d.status!=='CONFIRMED'){shell('Status donasi','<div class="notice">Status donasi saat ini: '+esc(d.status)+'. Riwayat akan menampilkan pembaruan setelah diproses.</div><a class="btn" href="/riwayat">Lihat riwayat</a>');return;}
-   shell('Donasi Berhasil','<div style="text-align:center;padding:25px 5px"><div style="font-size:45px;color:var(--g)">✓</div><h1 class="title">Donasi berhasil dicatat</h1><p class="muted">Transaksi terverifikasi pada akun ini.</p><div class="card"><div class="row"><span>Referensi</span><strong>'+esc(d.id)+'</strong></div><div class="row"><span>Nominal</span><strong>'+money(d.amount)+'</strong></div><div class="row"><span>Status</span><strong class="positive">'+esc(d.status)+'</strong></div><div class="row"><span>Waktu</span><strong>'+esc(d.created_at)+'</strong></div></div><a class="btn" href="/riwayat">Lihat riwayat transaksi</a></div>');
-  }catch(e){shell('Status donasi','<div class="error">'+esc(e.message)+'</div><a class="btn" href="/riwayat">Kembali ke riwayat</a>');}
-  return;
- }
- shell('Top Up Saldo','<h1 class="title">Top up saldo</h1><div class="notice">Pembayaran QRIS dan Virtual Account belum aktif. Integrasi merchant Dipayuk menunggu verifikasi endpoint, autentikasi, dan signature webhook. Halaman ini tidak membuat invoice atau menerima pembayaran.</div><div class="card"><p class="muted">Saldo saat ini</p><h2>'+money(wallet.balance)+'</h2><button class="btn" disabled>Top up belum tersedia</button></div><a href="/wallet" class="chip">Kembali ke saldo</a>');
-}
-async function init(){
- try{auth=await api('/api/session');}catch{auth={user:null,csrfToken:null};}
- if(auth.user){try{wallet=await api('/api/wallet');}catch{wallet={balance:0,transactions:[]};}}
- try{const r=await api('/api/campaigns');campaigns=Array.isArray(r.campaigns)?r.campaigns:[];}catch{campaigns=[];}
- const oldMain=$('main'),oldHtml=oldMain?oldMain.innerHTML:'';
- if(path==='/'||path==='/index.html')return home();
- if(path==='/kategori'||path==='/kategori/kemanusiaan'||path==='/kategori.html'||path==='/kategori_kemanusiaan.html')return category();
- if(path.startsWith('/campaign/')||path==='/detail_post.html'||path==='/cerita.html')return detail();
- if(path==='/donasi'||path==='/donasi.html')return donatePage();
- if(path==='/konfirmasi-donasi'||path==='/konfirmasi_donasi.html')return confirmDonation();
- if(path==='/wallet'||path==='/riwayat'||path==='/riwayat.html')return auth.user?walletPage():authPage(false);
- if(path==='/akun'||path==='/akun.html'||path==='/before_login.html')return auth.user?accountPage(false):authPage(false);
- if(path==='/profil'||path==='/profile.html'||path==='/profil/edit'||path==='/edit_profile.html')return auth.user?accountPage(true):authPage(false);
- if(path==='/login'||path==='/login.html'||path==='/lupa-katasandi'||path==='/lupa_katasandi.html'||path==='/ubah-katasandi'||path==='/ubah_katasandi.html'||path==='/ubah_katasandi2.html')return authPage(false);
- if(path==='/daftar'||path==='/daftar.html')return authPage(true);
- if(path==='/pembayaran'||path==='/pembayaran.html'||path==='/topup')return auth.user?paymentPage(false):authPage(false);
- if(path==='/donasi/berhasil')return paymentPage(true);
- if(path==='/pembayaran/berhasil'||path==='/pembayaran_berhasil.html')return paymentPage(false);
- if(path==='/faq'||path==='/faq.html'||path==='/faq2.html')return infoPage('Pusat Bantuan',oldHtml);
- if(path==='/syarat-ketentuan'||path==='/syarat-ketentuan.html'||path==='/syarat-ketentuan2.html')return infoPage('Syarat & Ketentuan',oldHtml);
- if(path==='/tentang'||path==='/tentang-donasikita.html'||path==='/tentang-donasikita2.html')return infoPage('Tentang DonasiKita',oldHtml);
- home();
-}
-document.addEventListener('DOMContentLoaded',()=>{init().catch(e=>{document.body.innerHTML='<main style="max-width:640px;margin:30px auto;padding:20px"><h1>DonasiKita</h1><p>'+esc(e.message||'Halaman belum dapat dimuat.')+'</p><a href="/">Kembali</a></main>';});});
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  const query = new URLSearchParams(location.search);
+  const campaignImages = [
+    '/dist/assets/images/Rectangle 2220.jpg',
+    '/dist/assets/images/Rectangle 2225.jpg',
+    '/dist/assets/images/Rectangle 2225-1.jpg',
+    '/dist/assets/images/Rectangle 2225-2.jpg',
+    '/dist/assets/images/Rectangle 2225-3.jpg',
+    '/dist/assets/images/Rectangle 2225-4.jpg'
+  ];
+
+  let auth = { user: null, csrfToken: null };
+  let wallet = { balance: null, transactions: [] };
+  let campaigns = [];
+  let oauthConfigured = false;
+
+  const money = value => new Intl.NumberFormat('id-ID', {
+    style: 'currency', currency: 'IDR', maximumFractionDigits: 0
+  }).format(Number(value || 0));
+
+  const escapeText = value => String(value == null ? '' : value);
+  const isSimulation = campaign => campaign && campaign.is_simulation === true;
+
+  async function api(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (options.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+    if (auth.csrfToken && options.method && options.method.toUpperCase() !== 'GET') {
+      headers.set('x-csrf-token', auth.csrfToken);
+    }
+    const response = await fetch(url, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...options,
+      headers
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || ('Permintaan gagal (' + response.status + ').'));
+    return payload;
+  }
+
+  function element(tag, className, text) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (text !== undefined) item.textContent = text;
+    return item;
+  }
+
+  function notice(main, message, tone = 'warning') {
+    if (!main) return null;
+    const box = element('div', 'bg-lime-200 rounded-lg p-5 my-5 text-sm', message);
+    box.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+    box.style.border = tone === 'error' ? '1px solid #fecaca' : '1px solid #f0d48f';
+    box.style.background = tone === 'error' ? '#fff1f2' : '#fffbeb';
+    box.style.color = tone === 'error' ? '#991b1b' : '#785b16';
+    main.prepend(box);
+    return box;
+  }
+
+  function setText(node, value) {
+    if (node) node.textContent = escapeText(value);
+  }
+
+  function isCampaignCard(node, type) {
+    if (!node || !node.querySelector('img') || node.querySelectorAll('p').length < 5) return false;
+    return type === 'link' ? node.tagName === 'A' : node.tagName === 'DIV';
+  }
+
+  function campaignCardSource(main) {
+    const links = $$('a', main).filter(node => isCampaignCard(node, 'link'));
+    if (links.length) {
+      const group = links[0].parentElement;
+      const cards = Array.from(group.children).filter(node => isCampaignCard(node, 'link'));
+      if (cards.length) return { group, template: cards[0], type: 'link' };
+    }
+    const blocks = $$('div.flex', main).filter(node => isCampaignCard(node, 'block'));
+    if (blocks.length) {
+      const group = blocks[0].parentElement;
+      const cards = Array.from(group.children).filter(node => isCampaignCard(node, 'block'));
+      if (cards.length) return { group, template: cards[0], type: 'block' };
+    }
+    return null;
+  }
+
+  function updateCampaignCard(card, campaign, index, type) {
+    const image = $('img', card);
+    if (image) {
+      image.src = campaignImages[index % campaignImages.length];
+      image.alt = escapeText(campaign.title);
+    }
+
+    const paragraphs = $$('p', card);
+    if (paragraphs[0]) {
+      const checkIcon = $('svg', paragraphs[0]);
+      paragraphs[0].replaceChildren(document.createTextNode('DonasiKita '));
+      if (checkIcon) paragraphs[0].append(checkIcon);
+    }
+    setText(paragraphs[1], campaign.title);
+    setText(paragraphs[2], isSimulation(campaign) ? 'Data simulasi · bukan donasi nyata' : 'Kampanye aktif');
+    setText(paragraphs[3], 'Terkumpul');
+
+    if (paragraphs[4]) {
+      const values = $$('span', paragraphs[4]);
+      if (values[0]) setText(values[0], money(campaign.collected_amount));
+      if (values[1]) setText(values[1], ' / ' + money(campaign.target_amount));
+      if (!values.length) setText(paragraphs[4], money(campaign.collected_amount) + ' / ' + money(campaign.target_amount));
+    }
+
+    const progress = $$('div', card).find(node =>
+      (node.classList.contains('h-2') || node.classList.contains('h-2.5')) && node.firstElementChild
+    );
+    if (progress) {
+      const target = Number(campaign.target_amount || 0);
+      const collected = Number(campaign.collected_amount || 0);
+      progress.firstElementChild.style.width = (target > 0 ? Math.min(100, collected / target * 100) : 0) + '%';
+    }
+
+    if (isSimulation(campaign)) {
+      const badge = element('span', 'inline-flex rounded-full px-3 py-1 text-xs font-bold my-2', 'SIMULASI · DATA CONTOH');
+      badge.style.background = '#fff0cd';
+      badge.style.color = '#805900';
+      badge.style.border = '1px solid #f0d48f';
+      if (paragraphs[1]) paragraphs[1].before(badge);
+    }
+
+    const href = '/campaign/' + encodeURIComponent(campaign.slug);
+    if (type === 'link') {
+      card.href = href;
+    } else {
+      card.setAttribute('role', 'link');
+      card.setAttribute('tabindex', '0');
+      card.style.cursor = 'pointer';
+      card.addEventListener('click', () => { location.href = href; });
+      card.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          location.href = href;
+        }
+      });
+    }
+  }
+
+  function renderCampaignList(main, filter = '') {
+    const source = campaignCardSource(main);
+    if (!source) return false;
+    const list = filter
+      ? campaigns.filter(campaign => String(campaign.category || '').toLowerCase().includes(filter.toLowerCase()))
+      : campaigns;
+
+    if (!list.length) {
+      const empty = element('p', 'text-gray-500 text-sm py-6', filter
+        ? 'Belum ada kampanye pada kategori ini.'
+        : 'Kampanye belum dapat dimuat dari server.');
+      source.group.replaceChildren(empty);
+      return true;
+    }
+
+    const cards = list.map((campaign, index) => {
+      const card = source.template.cloneNode(true);
+      updateCampaignCard(card, campaign, index, source.type);
+      return card;
+    });
+    source.group.replaceChildren(...cards);
+    return true;
+  }
+
+  async function findCampaign(slug) {
+    let campaign = campaigns.find(item => item.slug === slug);
+    if (!slug) return campaign || campaigns.find(item => !isSimulation(item)) || null;
+    try {
+      const result = await api('/api/campaigns/' + encodeURIComponent(slug));
+      if (result.campaign) campaign = result.campaign;
+    } catch (_) {
+      // Keep the server-fetched list entry when the detail request is unavailable.
+    }
+    return campaign || null;
+  }
+
+  function progressPercent(campaign) {
+    const target = Number(campaign.target_amount || 0);
+    return target > 0
+      ? Math.min(100, Number(campaign.collected_amount || 0) / target * 100)
+      : 0;
+  }
+
+  function updateCampaignDetail(main, campaign, story = false) {
+    const title = $('h1', main);
+    setText(title, campaign.title);
+
+    const publisher = $$('p', main).find(node => /Yayasan Donasi Kita/.test(node.textContent));
+    if (publisher) {
+      const icon = $('svg', publisher);
+      publisher.replaceChildren(document.createTextNode('DonasiKita '));
+      if (icon) publisher.append(icon);
+    }
+
+    const image = $('img', main);
+    if (image) {
+      image.src = campaignImages[Math.max(0, campaigns.findIndex(item => item.slug === campaign.slug)) % campaignImages.length];
+      image.alt = escapeText(campaign.title);
+    }
+
+    if (!story) {
+      const amounts = $$('p', main).filter(node => /^Rp[\s.0-9]/.test(node.textContent.trim()));
+      setText(amounts[0], money(campaign.collected_amount));
+      setText(amounts[1], money(campaign.target_amount));
+
+      const progress = $$('div', main).find(node =>
+        node.classList.contains('bg-slate-200') && node.firstElementChild
+      );
+      if (progress) progress.firstElementChild.style.width = progressPercent(campaign) + '%';
+
+      const description = $('p.my-3.text-gray-400.font-normal', main);
+      if (description) setText(description, campaign.description || campaign.summary || 'Cerita kampanye belum tersedia.');
+    } else {
+      const paragraphs = $$('p', main);
+      const storyParagraph = paragraphs.find(node => !/Yayasan Donasi Kita/.test(node.textContent));
+      if (storyParagraph) setText(storyParagraph, campaign.description || campaign.summary || 'Cerita kampanye belum tersedia.');
+    }
+
+    const storyLink = $$('a', main).find(node => /Lihat Selengkapnya/i.test(node.textContent));
+    if (storyLink) storyLink.href = '/campaign/' + encodeURIComponent(campaign.slug) + '/cerita';
+
+    const donateLink = $$('a', main).find(node => /Donasi Sekarang/i.test(node.textContent));
+    if (donateLink) {
+      if (isSimulation(campaign)) {
+        donateLink.removeAttribute('href');
+        donateLink.setAttribute('aria-disabled', 'true');
+        donateLink.style.opacity = '.45';
+        donateLink.style.pointerEvents = 'none';
+      } else {
+        donateLink.href = '/donasi?slug=' + encodeURIComponent(campaign.slug);
+      }
+    }
+
+    if (isSimulation(campaign)) {
+      notice(main, 'SIMULASI · DATA CONTOH. Kampanye ini hanya untuk penilaian tampilan dan tidak menerima donasi. Database juga menolak transaksi untuk kampanye simulasi.');
+    }
+  }
+
+  async function campaignDetail(main, story = false) {
+    const segments = path.split('/').filter(Boolean);
+    const slug = segments[0] === 'campaign' ? decodeURIComponent(segments[1] || '') : query.get('slug') || '';
+    const campaign = await findCampaign(slug);
+    if (!campaign) {
+      notice(main, 'Detail kampanye belum tersedia dari server. Data contoh pada ZIP tidak ditampilkan sebagai kampanye nyata.', 'error');
+      return;
+    }
+    updateCampaignDetail(main, campaign, story);
+  }
+
+  function loginPage(main, register = false) {
+    if (auth.user) {
+      location.replace('/akun');
+      return;
+    }
+
+    const title = $('h1', main);
+    setText(title, register ? 'Bergabung dengan DonasiKita' : 'Masuk dengan Google');
+    $$('input', main).forEach(input => {
+      const wrapper = input.parentElement;
+      input.disabled = true;
+      input.hidden = true;
+      if (wrapper) wrapper.hidden = true;
+    });
+    $$('a', main).filter(link => /Lupa Kata Sandi/i.test(link.textContent)).forEach(link => {
+      if (link.parentElement) link.parentElement.hidden = true;
+      link.hidden = true;
+    });
+
+    const googleButton = $$('button', main).find(button => /Sign With Google/i.test(button.textContent));
+    const loginLink = $$('a', main).find(link => /Masuk Sekarang/i.test(link.textContent));
+
+    const beginLogin = () => {
+      if (oauthConfigured) location.href = '/auth/google';
+      else notice(main, 'Google OAuth belum dikonfigurasi pada Worker. Login belum dapat diuji sampai kredensial OAuth tersedia.', 'error');
+    };
+
+    if (googleButton) {
+      googleButton.type = 'button';
+      googleButton.disabled = !oauthConfigured;
+      googleButton.addEventListener('click', beginLogin);
+      if (!oauthConfigured) googleButton.setAttribute('aria-disabled', 'true');
+    }
+    if (loginLink) {
+      loginLink.href = oauthConfigured ? '/auth/google' : '#oauth-not-configured';
+      loginLink.addEventListener('click', event => {
+        event.preventDefault();
+        beginLogin();
+      });
+    }
+    $$('a', main).filter(link => /Daftar Disini|Daftar$/i.test(link.textContent)).forEach(link => {
+      link.href = '/daftar';
+    });
+
+    if (!oauthConfigured) {
+      notice(main, 'Login menggunakan Google. Kredensial Google OAuth belum terkonfirmasi tersedia di konfigurasi Worker, sehingga tombol login dinonaktifkan.', 'error');
+    }
+  }
+
+  function googleOnlyInfo(main) {
+    $$('input,button', main).forEach(control => {
+      control.disabled = true;
+      control.hidden = true;
+    });
+    notice(main, 'DonasiKita menggunakan Google OAuth. Reset atau perubahan kata sandi tidak tersedia melalui aplikasi ini; kelola keamanan akun melalui akun Google.', 'warning');
+  }
+
+  function accountPage(main, edit = false) {
+    if (!auth.user) {
+      notice(main, 'Masuk dengan Google untuk melihat akun dan riwayat saldo.');
+      return;
+    }
+
+    const user = auth.user;
+    if (!edit) {
+      const heading = $('h1', main);
+      setText(heading, user.display_name || 'Akun Donatur');
+      const firstPanel = $('main > div', main);
+      if (firstPanel) {
+        const email = element('p', 'text-sm text-gray-700 mt-2', user.email || '');
+        const role = element('p', 'text-xs font-semibold text-gray-600 mt-2', user.role === 'admin' ? 'ADMIN' : 'DONATUR');
+        firstPanel.append(email, role);
+      }
+    } else {
+      const headings = $$('h2', main);
+      for (let index = 0; index < headings.length - 1; index++) {
+        const label = headings[index].textContent.trim().toLowerCase();
+        if (label === 'nama lengkap') setText(headings[index + 1], user.display_name || 'Donatur');
+        if (label === 'email') setText(headings[index + 1], user.email || '');
+      }
+      $$('input[type="text"],input[type="email"],textarea', main).forEach(control => {
+        if (control.type !== 'file') control.readOnly = true;
+      });
+      const upload = $('input[type="file"]', main);
+      if (upload) upload.disabled = true;
+      notice(main, 'Profil dan email disinkronkan dari Google. Worker belum menyediakan endpoint untuk mengubah profil atau mengunggah foto.');
+    }
+
+    const editLink = $$('a', main).find(link => /Edit Profile/i.test(link.textContent));
+    if (editLink) editLink.href = '/profil';
+
+    const passwordLink = $$('a', main).find(link => /Ubah Kata Sandi/i.test(link.textContent));
+    if (passwordLink) {
+      passwordLink.removeAttribute('href');
+      passwordLink.setAttribute('aria-disabled', 'true');
+      passwordLink.style.opacity = '.55';
+    }
+
+    const logout = $$('a', main).find(link => /^Keluar$/i.test(link.textContent.trim()));
+    if (logout) {
+      logout.href = '#logout';
+      logout.addEventListener('click', event => {
+        event.preventDefault();
+        const form = element('form');
+        form.method = 'POST';
+        form.action = '/logout';
+        const csrf = element('input');
+        csrf.type = 'hidden';
+        csrf.name = 'csrf';
+        csrf.value = auth.csrfToken || '';
+        form.append(csrf);
+        main.append(form);
+        form.submit();
+      });
+    }
+  }
+
+  function donatePage(main) {
+    if (!auth.user) {
+      notice(main, 'Masuk dengan Google sebelum membuat donasi.');
+      const link = element('a', 'bg-lime-400 rounded-full p-3 inline-flex text-white font-semibold', 'Masuk dengan Google');
+      link.href = '/login';
+      main.prepend(link);
+      return;
+    }
+
+    const slug = query.get('slug') || '';
+    const campaign = campaigns.find(item => item.slug === slug);
+    if (!campaign) {
+      notice(main, 'Pilih kampanye aktif dari halaman detail. Data kampanye contoh pada ZIP tidak digunakan sebagai transaksi.');
+      return;
+    }
+    if (isSimulation(campaign)) {
+      notice(main, 'SIMULASI · DATA CONTOH. Kampanye simulasi tidak dapat menerima donasi. Database juga menolak transaksi simulasi.');
+      $$('a,button,input', main).forEach(control => { control.disabled = true; });
+      return;
+    }
+
+    const heading = $('h1', main);
+    if (heading) setText(heading, 'Donasi untuk ' + campaign.title);
+
+    const radios = $$('input[type="radio"][name="donasi"]', main);
+    radios.forEach(radio => {
+      const label = $('label[for="' + CSS.escape(radio.id) + '"]', main);
+      const amount = label ? Number(label.textContent.replace(/\D/g, '')) : 0;
+      radio.value = String(amount);
+    });
+
+    const custom = $$('input[type="text"]', main)[0];
+    if (custom) {
+      custom.type = 'number';
+      custom.name = 'amount_custom';
+      custom.min = '1000';
+      custom.max = '100000000';
+      custom.step = '1000';
+      custom.placeholder = 'Nominal minimal Rp1.000';
+      custom.setAttribute('aria-label', 'Nominal donasi lainnya');
+    }
+
+    const balance = element('div', 'bg-lime-100 rounded-xl p-5 my-5');
+    balance.append(
+      element('p', 'text-xs text-gray-600', 'SALDO TERSEDIA'),
+      element('strong', 'text-xl text-gray-800', wallet.balance === null ? 'Saldo belum dapat dimuat' : money(wallet.balance))
+    );
+    const firstContent = $('main > div', main);
+    if (firstContent) firstContent.insertBefore(balance, firstContent.children[1] || null);
+
+    const action = $$('a', main).find(link => /Kirim Donasi/i.test(link.textContent));
+    if (action) {
+      action.href = '#konfirmasi-donasi';
+      action.addEventListener('click', event => {
+        event.preventDefault();
+        const selected = $('input[name="donasi"]:checked', main);
+        const customAmount = custom ? Number(custom.value) : 0;
+        const amount = selected ? Number(selected.value) : customAmount;
+        if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) {
+          notice(main, 'Nominal donasi harus Rp1.000 sampai Rp100.000.000.', 'error');
+          return;
+        }
+        const target = new URL('/konfirmasi-donasi', location.origin);
+        target.searchParams.set('slug', campaign.slug);
+        target.searchParams.set('amount', String(amount));
+        location.href = target.toString();
+      });
+    }
+  }
+
+  async function confirmDonation(main) {
+    if (!auth.user) {
+      notice(main, 'Masuk dengan Google sebelum mengonfirmasi donasi.');
+      return;
+    }
+
+    const slug = query.get('slug') || '';
+    const campaign = await findCampaign(slug);
+    const amount = Number(query.get('amount') || 0);
+    if (!campaign || isSimulation(campaign)) {
+      notice(main, 'Kampanye tidak ditemukan atau merupakan data simulasi. Transaksi tidak dapat diproses.', 'error');
+      return;
+    }
+    if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) {
+      notice(main, 'Nominal donasi tidak valid. Kembali ke halaman donasi.', 'error');
+      return;
+    }
+
+    const headings = $$('h1', main);
+    if (headings.length > 1) setText(headings[1], money(amount));
+    const title = headings[0];
+    if (title) setText(title, 'Konfirmasi donasi');
+
+    const identityFields = $$('input[type="text"],input[type="email"],input[type="tel"]', main);
+    identityFields.forEach(input => {
+      const wrapper = input.parentElement && input.parentElement.parentElement;
+      if (wrapper) wrapper.hidden = true;
+      else input.hidden = true;
+    });
+
+    const balance = element('div', 'bg-lime-100 rounded-xl p-5 my-5');
+    balance.append(
+      element('p', 'text-xs text-gray-600', campaign.title),
+      element('strong', 'text-xl text-gray-800', money(amount)),
+      element('p', 'text-sm text-gray-600 mt-2', 'Saldo tersedia: ' + (wallet.balance === null ? 'belum dimuat' : money(wallet.balance)))
+    );
+    main.prepend(balance);
+
+    const checks = $$('input[type="checkbox"]', main);
+    const anonymous = checks[0] || null;
+    const terms = checks.length > 1 ? checks[checks.length - 1] : null;
+    const message = $('textarea', main);
+    const confirmLink = $$('a', main).find(link => /Konfirmasi/i.test(link.textContent));
+
+    const sendDonation = async event => {
+      event.preventDefault();
+      if (terms && !terms.checked) {
+        notice(main, 'Setujui syarat dan ketentuan sebelum melanjutkan.', 'error');
+        return;
+      }
+      if (wallet.balance !== null && amount > Number(wallet.balance)) {
+        notice(main, 'Saldo tidak mencukupi untuk nominal donasi ini.', 'error');
+        return;
+      }
+
+      const button = $('button', confirmLink || main);
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Memproses donasi…';
+      }
+      try {
+        const result = await api('/api/donations', {
+          method: 'POST',
+          headers: { 'idempotency-key': crypto.randomUUID() },
+          body: JSON.stringify({
+            slug: campaign.slug,
+            amount,
+            message: message ? message.value.slice(0, 1000) : '',
+            anonymous: !!(anonymous && anonymous.checked)
+          })
+        });
+        location.href = '/donasi/berhasil?id=' + encodeURIComponent(result.id || '');
+      } catch (error) {
+        notice(main, error.message, 'error');
+        if (button) {
+          button.disabled = false;
+          button.textContent = 'Konfirmasi';
+        }
+      }
+    };
+
+    if (confirmLink) confirmLink.addEventListener('click', sendDonation, true);
+    else {
+      const button = $$('button', main).find(item => /Konfirmasi/i.test(item.textContent));
+      if (button) button.addEventListener('click', sendDonation);
+    }
+  }
+
+  function walletPage(main) {
+    if (!auth.user) {
+      notice(main, 'Masuk dengan Google untuk melihat saldo dan riwayat transaksi.');
+      return;
+    }
+
+    const holder = $('div.min-h-screen.px-10.overflow-y-auto', main);
+    if (!holder) {
+      notice(main, 'Struktur riwayat pada halaman ZIP tidak ditemukan.', 'error');
+      return;
+    }
+
+    const sampleRows = Array.from(holder.children).filter(node =>
+      node.tagName === 'DIV' && node.classList.contains('flex') && node.querySelectorAll('p').length >= 3
+    );
+    const template = sampleRows[0] || null;
+    const rows = Array.isArray(wallet.transactions) ? wallet.transactions : [];
+    const summary = element('div', 'bg-lime-100 rounded-xl p-5 my-5');
+    summary.append(
+      element('p', 'text-xs text-gray-600', 'SALDO TERSEDIA'),
+      element('strong', 'text-2xl text-gray-800', wallet.balance === null ? 'Saldo belum dapat dimuat' : money(wallet.balance))
+    );
+
+    const rendered = [summary];
+    if (template && rows.length) {
+      rows.forEach(transaction => {
+        const row = template.cloneNode(true);
+        const paragraphs = $$('p', row);
+        setText(paragraphs[0], 'DonasiKita');
+        setText(paragraphs[1], transaction.note || transaction.entry_type || 'Transaksi saldo');
+        const prefix = transaction.direction === 'CREDIT' ? '+' : '−';
+        setText(paragraphs[2], (transaction.created_at || '') + ' · ' + prefix + money(transaction.amount));
+        rendered.push(row);
+      });
+    } else {
+      rendered.push(element('p', 'text-gray-500 text-sm py-6', 'Belum ada transaksi pada akun ini.'));
+    }
+    holder.replaceChildren(...rendered);
+  }
+
+  async function receiptPage(main) {
+    if (!auth.user) {
+      notice(main, 'Masuk dengan Google untuk memeriksa status transaksi.', 'error');
+      return;
+    }
+    const id = query.get('id') || '';
+    const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+    if (!validId) {
+      setText($('h1', main), 'Status donasi belum terverifikasi');
+      $$('h1', main).slice(1).forEach(heading => setText(heading, 'Tidak ada referensi transaksi yang dapat diverifikasi.'));
+      $$('svg', main).forEach(icon => { icon.hidden = true; });
+      notice(main, 'Halaman ini tidak mengonfirmasi pembayaran. Status hanya dinyatakan berhasil setelah receipt diverifikasi oleh Worker.', 'error');
+      return;
+    }
+
+    try {
+      const result = await api('/api/donations/' + encodeURIComponent(id));
+      const donation = result.donation;
+      if (!donation || donation.status !== 'CONFIRMED') throw new Error('Transaksi belum ditemukan atau belum terkonfirmasi pada akun ini.');
+      const headings = $$('h1', main);
+      setText(headings[0], 'Donasi berhasil dicatat');
+      if (headings[1]) setText(headings[1], 'Donasi Kamu Sudah Kami Terima');
+      const finish = $$('a', main).find(link => /Selesai/i.test(link.textContent));
+      if (finish) finish.href = '/riwayat';
+      const summary = element('div', 'bg-white rounded-xl p-5 my-5 text-gray-800');
+      summary.append(
+        element('p', 'text-sm', 'Referensi: ' + donation.id),
+        element('p', 'text-sm', 'Nominal: ' + money(donation.amount)),
+        element('p', 'text-sm', 'Status: ' + donation.status),
+        element('p', 'text-sm', 'Waktu: ' + (donation.created_at || ''))
+      );
+      main.append(summary);
+    } catch (error) {
+      setText($('h1', main), 'Status donasi belum terverifikasi');
+      $$('h1', main).slice(1).forEach(heading => setText(heading, 'Transaksi belum dapat dikonfirmasi.'));
+      $$('svg', main).forEach(icon => { icon.hidden = true; });
+      notice(main, error.message, 'error');
+    }
+  }
+
+  function topupPage(main) {
+    $$('button,input,select', main).forEach(control => { control.disabled = true; });
+    $$('a', main).filter(link => /Konfirmasi|Bayar|Top ?up/i.test(link.textContent)).forEach(link => {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      link.style.pointerEvents = 'none';
+    });
+    notice(main, 'Top-up Dipayuk belum aktif. Halaman ini hanya tampilan referensi; tidak ada invoice atau pembayaran yang dibuat.');
+  }
+
+  async function run() {
+    const main = $('main');
+    if (!main) return;
+
+    try {
+      const session = await api('/api/session');
+      auth = { user: session.user || null, csrfToken: session.csrfToken || null };
+    } catch (_) {
+      auth = { user: null, csrfToken: null };
+    }
+
+    const wantsCampaigns = path === '/' || path === '/index.html' ||
+      path.includes('/campaign/') || path === '/detail_post.html' ||
+      path === '/cerita.html' || path === '/kategori/kemanusiaan' ||
+      path === '/kategori_kemanusiaan.html' || path === '/donasi' ||
+      path === '/donasi.html' || path === '/konfirmasi-donasi' ||
+      path === '/konfirmasi_donasi.html';
+
+    if (wantsCampaigns) {
+      try {
+        const result = await api('/api/campaigns');
+        campaigns = Array.isArray(result.campaigns) ? result.campaigns : [];
+      } catch (_) {
+        campaigns = [];
+      }
+    }
+
+    if (auth.user && (path === '/wallet' || path === '/riwayat' || path === '/riwayat.html' ||
+      path === '/donasi' || path === '/donasi.html' || path === '/konfirmasi-donasi' ||
+      path === '/konfirmasi_donasi.html')) {
+      try {
+        wallet = await api('/api/wallet');
+      } catch (_) {
+        wallet = { balance: null, transactions: [] };
+      }
+    }
+
+    const isLogin = path === '/login' || path === '/login.html' || path === '/daftar' || path === '/daftar.html';
+    if (isLogin) {
+      try {
+        const health = await api('/api/health');
+        oauthConfigured = health.googleOAuthConfigured === true;
+      } catch (_) {
+        oauthConfigured = false;
+      }
+      return loginPage(main, path === '/daftar' || path === '/daftar.html');
+    }
+
+    if (path === '/' || path === '/index.html') {
+      renderCampaignList(main);
+      return;
+    }
+    if (path === '/kategori/kemanusiaan' || path === '/kategori_kemanusiaan.html') {
+      renderCampaignList(main, 'kemanusiaan');
+      return;
+    }
+    if (path.startsWith('/campaign/') || path === '/detail_post.html') {
+      return campaignDetail(main, false);
+    }
+    if (path === '/cerita.html' || /\/campaign\/[^/]+\/cerita$/.test(path)) {
+      return campaignDetail(main, true);
+    }
+    if (path === '/donasi' || path === '/donasi.html') return donatePage(main);
+    if (path === '/konfirmasi-donasi' || path === '/konfirmasi_donasi.html') return confirmDonation(main);
+    if (path === '/wallet' || path === '/riwayat' || path === '/riwayat.html') return walletPage(main);
+    if (path === '/akun' || path === '/akun.html' || path === '/before_login.html') return accountPage(main, false);
+    if (path === '/profil' || path === '/profile.html') return accountPage(main, false);
+    if (path === '/profil/edit' || path === '/edit_profile.html') return accountPage(main, true);
+    if (path === '/pembayaran' || path === '/pembayaran.html' || path === '/topup' ||
+      path === '/pembayaran/berhasil' || path === '/pembayaran_berhasil.html') return topupPage(main);
+    if (path === '/donasi/berhasil') return receiptPage(main);
+    if (path === '/lupa-katasandi' || path === '/lupa_katasandi.html' ||
+      path === '/ubah-katasandi' || path === '/ubah_katasandi.html' ||
+      path === '/ubah_katasandi2.html') return googleOnlyInfo(main);
+    // FAQ, Tentang, dan Syarat Ketentuan tetap memakai konten statis dari ZIP.
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    run().catch(error => {
+      const main = $('main');
+      notice(main, error.message || 'Halaman belum dapat dimuat.', 'error');
+    });
+  });
 })();
