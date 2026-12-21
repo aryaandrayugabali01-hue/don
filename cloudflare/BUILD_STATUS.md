@@ -38,15 +38,16 @@ Database routines present:
 - `create_campaign_draft`: validates Admin role, creates a draft, and writes an audit entry.
 - Migration `0005_admin_only_roles.sql` is applied: the `users.role` constraint accepts only `member` and `admin`; former role-management function is removed. Current user count is zero.
 
-Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; Admin-only role migration: `cloudflare/migrations-neon/0005_admin_only_roles.sql`.
+Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; Admin-only role migration: `cloudflare/migrations-neon/0005_admin_only_roles.sql`; simulation data and protection: `cloudflare/migrations-neon/0006_simulation_campaigns.sql`.
 
 ## Full implementation roadmap
 See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan and acceptance criteria.
 
 ## Known launch dependencies
-- Google OAuth client ID/secret and `ADMIN_EMAIL` are not yet configured. The Google account matching `ADMIN_EMAIL` will become the single Admin; other verified accounts use Member access.
+- `ADMIN_EMAIL` secret is configured in Cloudflare. Google OAuth Client ID and Client Secret are still missing, so Google sign-in cannot yet be tested.
 - Dipayuk invoice creation and webhook settlement remain disabled until the merchant API base URL, authentication method, request/response contract, signature algorithm/header and sandbox credentials are verified.
-- No seed campaign has been published yet; Admin campaign creation currently creates drafts.
+- Five public evaluation campaigns have been seeded with explicit simulation flags and fictional progress values.
+- Simulation campaign donations are disabled in the UI and rejected by the database transaction routine; the database guard was exercised with a temporary test user and passed.
 - Custom domain remains the final step.
 
 ## Free plan and operating limits
