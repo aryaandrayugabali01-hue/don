@@ -52,5 +52,5 @@ Neon Free project allowance is limited. Use the console usage meter to watch com
 
 ## Remaining before launch
 1. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
-2. Configure production Google OAuth and the Owner email, then exercise Member/Admin login and permissions.
+2. Configure production Google OAuth and `ADMIN_EMAIL`, then exercise Member/Admin login and permissions.
 3. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
