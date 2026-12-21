@@ -106,7 +106,7 @@ async function init(){
  if(path==='/profil'||path==='/profile.html'||path==='/profil/edit'||path==='/edit_profile.html')return auth.user?accountPage(true):authPage(false);
  if(path==='/login'||path==='/login.html'||path==='/lupa-katasandi'||path==='/lupa_katasandi.html'||path==='/ubah-katasandi'||path==='/ubah_katasandi.html'||path==='/ubah_katasandi2.html')return authPage(false);
  if(path==='/daftar'||path==='/daftar.html')return authPage(true);
- if(path==='/pembayaran'||path==='/topup')return auth.user?paymentPage(false):authPage(false);
+ if(path==='/pembayaran'||path==='/pembayaran.html'||path==='/topup')return auth.user?paymentPage(false):authPage(false);
  if(path==='/donasi/berhasil')return paymentPage(true);
  if(path==='/pembayaran/berhasil'||path==='/pembayaran_berhasil.html')return paymentPage(false);
  if(path==='/faq'||path==='/faq.html'||path==='/faq2.html')return infoPage('Pusat Bantuan',oldHtml);
