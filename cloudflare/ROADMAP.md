@@ -13,16 +13,16 @@ Production preview: https://donasikita.premiumdigital-id.workers.dev
 - Worker RS256 signing key disimpan di SQLite-backed Durable Object.
 - Sepuluh tabel inti aplikasi dan prosedur wallet/donation/auth/campaign telah disiapkan.
 - Fungsi database sensitif dibatasi ke role backend `donasikita_service`; akses eksekusi dari role anonim dan authenticated dicabut.
-- UI halaman publik, login placeholder, wallet, halaman kampanye, panel Admin/Owner sudah menjadi dasar Worker.
+- UI halaman publik, login placeholder, wallet, halaman kampanye, panel Admin sudah menjadi dasar Worker.
 - Pembuatan draft kampanye, alur review/approve/reject/pause/resume/close, dan audit log telah diimplementasikan.
-- Owner-only user listing dan promosi/demosi Admin telah diimplementasikan; akun Owner dan perubahan role diri sendiri dilindungi.
+- Admin-only user listing dan promosi/demosi Admin telah diimplementasikan; akun Admin dan perubahan role diri sendiri dilindungi.
 
 ### Belum dibuktikan / belum selesai
 - HTTP end-to-end `/api/health`, `/api/campaigns`, login dan sesi pada versi terbaru belum seluruhnya diuji.
-- Login Google belum aktif karena Google OAuth client ID/secret dan Owner email belum dipasang.
+- Login Google belum aktif karena Google OAuth client ID/secret dan Admin email belum dipasang.
 - Top-up QRIS dan webhook Dipayuk sengaja nonaktif; kontrak API merchant belum diverifikasi.
 - Belum ada kampanye awal yang dipublikasikan.
-- Modul laporan keuangan Owner, audit aktivitas terperinci, upload bukti/dokumen, notifikasi, rekonsiliasi dan prosedur pengembalian dana belum selesai.
+- Modul laporan keuangan Admin, audit aktivitas terperinci, upload bukti/dokumen, notifikasi, rekonsiliasi dan prosedur pengembalian dana belum selesai.
 - Domain custom masih ditunda sampai final.
 
 ## Tahap A — Menuntaskan fondasi dan pengalaman inti
@@ -39,9 +39,9 @@ Acceptance: endpoint sehat, database dibaca Worker, error terukur, tidak ada aks
 1. Pasang Google OAuth production, state, PKCE, callback dan trusted origin.
 2. Verifikasi pembuatan akun, wallet awal nol, session cookie, CSRF, logout dan revoke session.
 3. Uji status active/suspended, session expiry dan login ulang.
-4. Terapkan penetapan Owner pertama melalui email yang telah disetujui dan diverifikasi; tidak memakai parameter publik untuk memberi role Owner.
+4. Terapkan penetapan Admin pertama melalui email yang telah disetujui dan diverifikasi; tidak memakai parameter publik untuk memberi role Admin.
 
-Acceptance: Member/Admin/Owner masuk ke role yang benar dan tidak dapat menaikkan role sendiri.
+Acceptance: Member/Admin masuk ke role yang benar dan tidak dapat menaikkan role sendiri.
 
 ### A3. Area Member
 1. Lengkapi profil akun, identitas dasar, dan status akun.
@@ -68,19 +68,16 @@ Acceptance: kampanye yang belum disetujui tidak tampil sebagai kampanye aktif; s
 2. Kelola kampanye, antrean review, dan tindakan sesuai kewenangan.
 3. Lihat transaksi, bukti, status, pencarian dan filter.
 4. Kelola kasus/keluhan dan catatan tindak lanjut.
-5. Pastikan Admin tidak dapat mengelola role Admin lain atau mengakses data di luar kewenangannya.
+5. Akses Admin dibatasi pada fungsi pengelolaan kampanye dan tindakan yang tercatat di audit log.
 
 Acceptance: setiap tindakan Admin dibatasi role, tercatat, dan dapat ditelusuri.
 
-### B2. Panel Owner
-1. Ringkasan platform: total donasi, deposit/top-up, transaksi pending, saldo dan aktivitas.
-2. Monitoring semua Admin: status, sesi, aktivitas, waktu dan audit.
-3. Monitoring transaksi: nominal, waktu, status, referensi, metode pembayaran dan bukti.
-4. Kelola Admin: buat/angkat/cabut Admin, nonaktifkan, cabut sesi dan audit.
-5. Kontrol jeda operasional global bila dibutuhkan.
-6. Tambahkan ekspor laporan CSV dan filter periode.
+### B2. Akun Admin tunggal
+1. Gunakan satu akun Admin yang ditetapkan melalui `ADMIN_EMAIL`.
+2. Admin mengelola kampanye melalui satu halaman panel sederhana.
+3. Tidak disediakan menu manajemen Admin, Admin, atau pengaturan role di dalam aplikasi.
 
-Acceptance: Owner memiliki monitoring lintas Admin dan transaksi; kewenangan Admin dan Owner tetap terpisah.
+Acceptance: hanya satu akun yang mendapat role Admin melalui allowlist email; akun Member tetap dapat menggunakan fitur donasi.
 
 ### B3. Top-up QRIS Dipayuk
 1. Cocokkan dokumentasi resmi merchant: base URL, endpoint, header autentikasi, format request/response, signature, event ID, status query dan retry.
@@ -104,7 +101,7 @@ Acceptance: setiap perubahan saldo punya sumber, referensi, pelaku, waktu dan je
 
 ### B5. Notifikasi dan komunikasi
 1. Notifikasi status donasi, pembayaran, kampanye dan akun.
-2. Notifikasi internal untuk Admin/Owner atas antrean review dan pembayaran bermasalah.
+2. Notifikasi internal untuk Admin atas antrean review dan pembayaran bermasalah.
 3. Riwayat notifikasi, status baca dan aturan retry.
 
 Acceptance: notifikasi tidak mengubah status finansial; sumber kebenaran tetap database dan provider yang tervalidasi.
@@ -113,7 +110,7 @@ Acceptance: notifikasi tidak mengubah status finansial; sumber kebenaran tetap d
 
 ### C1. Audit keamanan dan kualitas
 1. Uji CSRF, XSS, session fixation, privilege escalation, account isolation dan rate limiting.
-2. Uji akses silang antar Member, Admin dan Owner.
+2. Uji akses silang antar Member dan Admin.
 3. Uji webhook, idempotency, concurrency, SQL errors dan input validation.
 4. Uji backup/restore, migrasi dan pemulihan.
 5. Audit data pribadi, log redaction dan kontrol akses bukti dokumen.
@@ -130,9 +127,9 @@ Acceptance: seluruh skenario kritis lulus; tidak ada privilege escalation atau d
 Acceptance: tersedia prosedur respons operasional dan pemulihan yang dapat dijalankan.
 
 ### C3. Production credentials dan domain
-1. Konfigurasikan Google OAuth production Client ID/Secret dan Owner email yang disetujui.
+1. Konfigurasikan Google OAuth production Client ID/Secret dan Admin email yang disetujui.
 2. Konfigurasikan Dipayuk production credentials setelah sandbox lulus.
-3. Lakukan UAT Member/Admin/Owner dan uji satu siklus pembayaran terkontrol.
+3. Lakukan UAT Member/Admin dan uji satu siklus pembayaran terkontrol.
 4. Hubungkan custom domain, DNS, SSL dan update redirect URI Google.
 5. Jalankan final smoke test pada domain custom dan aktifkan penerimaan dana hanya setelah seluruh gate lulus.
 
@@ -147,10 +144,10 @@ Acceptance: domain custom sehat, login dan pembayaran aktif sesuai hasil uji, da
 
 Acceptance: aplikasi stabil, saldo cocok, dan operasional punya pemilik serta prosedur harian.
 
-## Titik tindakan yang diperlukan dari pemilik
+## Titik tindakan yang diperlukan untuk integrasi
 
 Tidak diperlukan tindakan pemilik untuk melanjutkan pekerjaan coding dan pengujian internal saat ini. Input berikut baru diperlukan pada tahap integrasi terkait:
-- Google OAuth Client ID dan Client Secret serta email Google yang akan menjadi Owner.
+- Google OAuth Client ID, Client Secret, dan email Google untuk `ADMIN_EMAIL`.
 - Dokumentasi merchant Dipayuk dan kredensial sandbox; kredensial produksi setelah uji sandbox.
 - Akses DNS/domain custom saat masuk tahap C3.
 - Persetujuan atas kebijakan kampanye, verifikasi penyelenggara, refund dan prosedur operasional sebelum menerima dana nyata.
