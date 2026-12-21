@@ -84,19 +84,27 @@ function layout(title, content, user = null) {
 function pageError(title, message, status = 400) {
   return html(layout(title, '<section class="empty section"><strong>' + esc(title) + '</strong><p class="muted">' + esc(message) + '</p><a class="btn" href="/">Kembali ke beranda</a></section>'), status);
 }
-function requireDB(env) { if (!env.DB) throw new HttpError(503, "Database D1 belum tersedia. Aplikasi sedang menunggu kuota database Cloudflare."); }
-
+function requireDB(env) {
+  if (!env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) throw new HttpError(503, "Layanan database belum dikonfigurasi.");
+}
+async function neonRequest(env, path, payload = null, method = "POST") {
+  requireDB(env);
+  const base = env.NEON_API_URL.endsWith("/") ? env.NEON_API_URL : env.NEON_API_URL + "/";
+  const target = new URL(String(path).replace(/^\\/+/, ""), base);
+  const headers = new Headers({ "accept":"application/json", "x-secret":env.NEON_INTERNAL_SECRET });
+  const options = { method, headers, redirect:"manual" };
+  if (method !== "GET") { headers.set("content-type","application/json"); options.body = JSON.stringify(payload ?? {}); }
+  const response = await fetch(target, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new HttpError(response.status, typeof data.error === "string" ? data.error : "Layanan database gagal diproses.");
+  return data;
+}
 async function currentSession(request, env) {
-  if (!env.DB) return null;
   const raw = getCookie(request, SESSION_COOKIE);
-  if (!raw) return null;
-  const hash = await sha256(raw);
-  const result = await env.DB.prepare(
-    "SELECT s.token_hash,s.csrf_token,u.id,u.email,u.display_name,u.picture_url,u.role,u.status " +
-    "FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>CURRENT_TIMESTAMP LIMIT 1"
-  ).bind(hash).first();
-  if (!result || result.status !== "active") return null;
-  return result;
+  if (!raw || !env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) return null;
+  const tokenHash = await sha256(raw);
+  const result = await neonRequest(env, "/internal/sessions/resolve", { tokenHash });
+  return result.user || null;
 }
 async function requireUser(request, env) {
   const user = await currentSession(request, env);
@@ -148,19 +156,15 @@ async function googleCallback(request, env) {
   const email = String(profile.email || "").trim().toLowerCase();
   if (!profile.sub || !email || profile.email_verified !== true) throw new HttpError(401, "Email Google belum terverifikasi.");
   const owner = String(env.OWNER_EMAIL || "").trim().toLowerCase();
-  const role = owner && email === owner ? "owner" : "member";
-  const uid = crypto.randomUUID();
-  await env.DB.prepare(
-    "INSERT INTO users(id,google_sub,email,display_name,picture_url,role,status) VALUES(?,?,?,?,?,?,'active') " +
-    "ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,display_name=excluded.display_name,picture_url=excluded.picture_url,role=CASE WHEN ?='owner' THEN 'owner' ELSE users.role END,updated_at=CURRENT_TIMESTAMP"
-  ).bind(uid,profile.sub,email,profile.name || email,profile.picture || null,role,role).run();
-  const user = await env.DB.prepare("SELECT id,role,status FROM users WHERE google_sub=?").bind(profile.sub).first();
-  if (!user || user.status !== "active") throw new HttpError(403, "Akun tidak aktif.");
-  await env.DB.prepare("INSERT OR IGNORE INTO wallets(user_id,balance) VALUES(?,0)").bind(user.id).run();
+  const isOwner = !!owner && email === owner;
   const token = randomHex(32);
   const csrf = randomHex(32);
-  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES(?,?,?,datetime('now','+30 days'))")
-    .bind(await sha256(token),user.id,csrf).run();
+  await neonRequest(env, "/internal/auth/google-sync", {
+    profile: { sub:profile.sub, email, name:profile.name || email, picture:profile.picture || null, email_verified:profile.email_verified === true },
+    isOwner,
+    tokenHash: await sha256(token),
+    csrfToken: csrf
+  });
   return redirect("/",[...cleared,["set-cookie",setCookie(SESSION_COOKIE,token,2592000)]]);
 }
 
@@ -173,43 +177,21 @@ async function donate(request, env, user) {
   const message = String(form.get("message") || "").trim().slice(0,1000);
   const anonymous = form.get("anonymous") === "1" ? 1 : 0;
   if (!slug || !Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) throw new HttpError(400,"Nominal donasi harus Rp1.000 sampai Rp100.000.000.");
-  const id = crypto.randomUUID(), ledgerId = crypto.randomUUID(), key = crypto.randomUUID();
-  try {
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO donations(id,campaign_id,user_id,amount,donor_name,is_anonymous,message,source,status,idempotency_key) " +
-        "SELECT ?,c.id,?,?,?,?,?,'WALLET','PENDING',? FROM campaigns c JOIN wallets w ON w.user_id=? " +
-        "WHERE c.slug=? AND c.status='ACTIVE' AND w.balance>=? ON CONFLICT(idempotency_key) DO NOTHING"
-      ).bind(id,user.id,amount,user.display_name,anonymous,message,key,user.id,slug,amount),
-      env.DB.prepare(
-        "INSERT INTO wallet_ledger(id,user_id,direction,amount,balance_before,balance_after,entry_type,reference_type,reference_id,idempotency_key,note) " +
-        "SELECT ?,w.user_id,'DEBIT',?,w.balance,w.balance-?,'DONATION','DONATION',?,?,? FROM wallets w " +
-        "JOIN donations d ON d.user_id=w.user_id WHERE w.user_id=? AND d.idempotency_key=? AND d.status='PENDING' " +
-        "ON CONFLICT(idempotency_key) DO NOTHING"
-      ).bind(ledgerId,amount,amount,id,key,"Donasi kampanye "+slug,user.id,key),
-      env.DB.prepare("UPDATE donations SET status='CONFIRMED' WHERE idempotency_key=? AND status='PENDING' AND EXISTS(SELECT 1 FROM wallet_ledger WHERE idempotency_key=?)").bind(key,key),
-      env.DB.prepare(
-        "UPDATE campaigns SET collected_amount=collected_amount+(SELECT amount FROM donations WHERE idempotency_key=?),updated_at=CURRENT_TIMESTAMP " +
-        "WHERE id=(SELECT campaign_id FROM donations WHERE idempotency_key=?) AND EXISTS(SELECT 1 FROM donations WHERE idempotency_key=? AND status='CONFIRMED' AND accounted_at IS NULL)"
-      ).bind(key,key,key),
-      env.DB.prepare("UPDATE donations SET accounted_at=CURRENT_TIMESTAMP WHERE idempotency_key=? AND status='CONFIRMED' AND accounted_at IS NULL").bind(key)
-    ]);
-  } catch (error) {
-    if (String(error?.message || "").includes("INSUFFICIENT_BALANCE")) throw new HttpError(409,"Saldo tidak mencukupi. Silakan top up.");
-    throw error;
-  }
-  const donation = await env.DB.prepare("SELECT id,status FROM donations WHERE idempotency_key=?").bind(key).first();
-  if (!donation || donation.status !== "CONFIRMED") throw new HttpError(409,"Kampanye tidak aktif atau saldo tidak mencukupi.");
+  const key = crypto.randomUUID();
+  await neonRequest(env, "/internal/donations", {
+    sessionHash:user.token_hash, slug, amount, message,
+    anonymous:anonymous === 1, idempotencyKey:key
+  });
   return redirect("/wallet",[["set-cookie","dk_flash="+encodeURIComponent("Donasi berhasil dicatat. Terima kasih.")+"; Path=/; Max-Age=30; Secure; SameSite=Lax"]]);
 }
 
 async function home(request, env, user) {
   let campaigns = [];
   let dbMessage = "";
-  if (!env.DB) dbMessage = "Database aplikasi belum tersedia. Fondasi aplikasi sedang disiapkan.";
+  if (!env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) dbMessage = "Database aplikasi sedang menunggu konfigurasi koneksi.";
   else {
-    const rows = await env.DB.prepare("SELECT slug,title,summary,target_amount,collected_amount,category FROM campaigns WHERE status='ACTIVE' ORDER BY created_at DESC LIMIT 30").all();
-    campaigns = rows.results || [];
+    const result = await neonRequest(env, "/public/campaigns", null, "GET");
+    campaigns = result.campaigns || [];
   }
   const cards = campaigns.length ? '<div class="grid">' + campaigns.map(c => {
     const pct = c.target_amount > 0 ? Math.min(100,Math.round(c.collected_amount/c.target_amount*100)) : 0;
@@ -220,29 +202,24 @@ async function home(request, env, user) {
 }
 
 async function walletPage(env,user) {
-  requireDB(env);
-  const [wallet, ledger] = await Promise.all([
-    env.DB.prepare("SELECT balance FROM wallets WHERE user_id=?").bind(user.id).first(),
-    env.DB.prepare("SELECT direction,amount,note,created_at FROM wallet_ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 50").bind(user.id).all()
-  ]);
-  const transactions = ledger.results || [];
-  const content = '<section class="section"><span class="eyebrow">DOMPET DONATUR</span><h2>Saldo saya</h2><p class="muted">Halo, '+esc(user.display_name)+'. Berikut ringkasan aktivitas saldo Anda.</p><div class="balance"><div><small>SALDO TERSEDIA</small><strong>'+money(wallet?.balance||0)+'</strong></div><a class="btn light" href="/topup">Top up saldo</a></div><div class="section"><span class="eyebrow">AKTIVITAS AKUN</span><h2>Riwayat transaksi</h2>' +
+  const result = await neonRequest(env, "/internal/wallet", { sessionHash:user.token_hash });
+  const transactions = result.transactions || [];
+  const content = '<section class="section"><span class="eyebrow">DOMPET DONATUR</span><h2>Saldo saya</h2><p class="muted">Halo, '+esc(user.display_name)+'. Berikut ringkasan aktivitas saldo Anda.</p><div class="balance"><div><small>SALDO TERSEDIA</small><strong>'+money(result.balance||0)+'</strong></div><a class="btn light" href="/topup">Top up saldo</a></div><div class="section"><span class="eyebrow">AKTIVITAS AKUN</span><h2>Riwayat transaksi</h2>' +
     (transactions.length ? transactions.map(t => '<div class="row"><div><strong>'+esc(t.note)+'</strong><div class="muted">'+esc(t.created_at)+' UTC</div></div><strong class="'+(t.direction==="CREDIT"?"positive":"negative")+'">'+(t.direction==="CREDIT"?"+":"-")+money(t.amount)+'</strong></div>').join("") : '<div class="empty"><strong>Belum ada transaksi</strong><p class="muted">Riwayat saldo dan donasi akan tampil di sini.</p></div>') + '</div></section>';
   return html(layout("Saldo Saya",content,user));
 }
 
 async function adminPage(env,user) {
-  requireDB(env);
   if (!["admin","owner"].includes(user.role)) throw new HttpError(403,"Akses pengelola diperlukan.");
-  const rows = await env.DB.prepare("SELECT title,target_amount,collected_amount,status FROM campaigns ORDER BY created_at DESC LIMIT 100").all();
-  const list = (rows.results||[]).map(c=>'<div class="row"><div><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div></div><span class="label">'+esc(c.status)+'</span></div>').join("");
+  const data = await neonRequest(env, "/internal/admin/campaigns/list", { sessionHash:user.token_hash });
+  const list = (data.campaigns||[]).map(c=>'<div class="row"><div><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div></div><span class="label">'+esc(c.status)+'</span></div>').join("");
   const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Kampanye baru tersimpan sebagai draft.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
   return html(layout("Panel Pengelola",content,user));
 }
 
 async function campaignPage(env, request, user, slug) {
-  requireDB(env);
-  const c = await env.DB.prepare("SELECT id,slug,title,summary,description,target_amount,collected_amount,category FROM campaigns WHERE slug=? AND status='ACTIVE' LIMIT 1").bind(slug).first();
+  const result = await neonRequest(env, "/public/campaigns/" + encodeURIComponent(slug), null, "GET");
+  const c = result.campaign;
   if (!c) return pageError("Kampanye tidak tersedia","Kampanye belum aktif atau sudah ditutup.",404);
   const donateForm = user
     ? '<form class="form" method="post" action="/donate"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_slug" value="'+esc(c.slug)+'"><label>Nominal donasi (Rp)<input name="amount" type="number" min="1000" max="100000000" step="1000" required></label><label>Pesan atau doa (opsional)<textarea name="message" rows="3" maxlength="1000"></textarea></label><label><input type="checkbox" name="anonymous" value="1"> Tampilkan sebagai anonim</label><button class="btn" type="submit">Donasi menggunakan saldo</button></form>'
@@ -257,7 +234,7 @@ async function handlePost(request, env, path, user) {
     requireDB(env);
     const current = await requireUser(request,env);
     await verifyCsrf(request,current);
-    await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(current.token_hash).run();
+    await neonRequest(env, "/internal/sessions/revoke", { tokenHash:current.token_hash });
     return redirect("/",[["set-cookie",clearCookie(SESSION_COOKIE)]]);
   }
   if (path === "/donate") return donate(request,env,user || await requireUser(request,env));
@@ -273,13 +250,9 @@ async function handlePost(request, env, path, user) {
     const category=String(f.get("category")||"Umum").trim().slice(0,80)||"Umum";
     const target=Number(f.get("target_amount"));
     if(!title||!summary||!description||!Number.isSafeInteger(target)||target<1000)throw new HttpError(400,"Lengkapi data kampanye dan target minimal Rp1.000.");
-    const slugBase=title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,120)||"kampanye";
-    const slug=slugBase+"-"+crypto.randomUUID().slice(0,8);
-    const id=crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO campaigns(id,slug,title,summary,description,target_amount,category,status,created_by) VALUES(?,?,?,?,?,?,?,'DRAFT',?)")
-      .bind(id,slug,title,summary,description,target,category,current.id).run();
-    await env.DB.prepare("INSERT INTO admin_audit_logs(id,actor_user_id,action,target_type,target_id,details_json) VALUES(?,?,'CAMPAIGN_CREATED','campaign',?,?)")
-      .bind(crypto.randomUUID(),current.id,id,JSON.stringify({slug,title,status:"DRAFT"})).run();
+    await neonRequest(env, "/internal/admin/campaigns/create", {
+      sessionHash:current.token_hash, title, summary, description, category, targetAmount:target
+    });
     return redirect("/admin");
   }
   if (path === "/topup") throw new HttpError(503,"Top up QRIS menunggu integrasi Dipayuk merchant yang sudah diverifikasi.");
@@ -288,12 +261,13 @@ async function handlePost(request, env, path, user) {
 
 async function apiRoute(request, env, path) {
   if (path === "/api/health" && request.method === "GET") {
-    return json({ok:true,app:APP_NAME,databaseConfigured:!!env.DB,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:env.DIPAYUK_ENABLED==="true"});
+    const configured = !!(env.NEON_API_URL && env.NEON_INTERNAL_SECRET);
+    if (!configured) return json({ok:false,app:APP_NAME,databaseConfigured:false,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false},503);
+    const health = await neonRequest(env, "/health", null, "GET");
+    return json({ok:true,app:APP_NAME,databaseConfigured:true,database:health.database,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false});
   }
   if (path === "/api/campaigns" && request.method === "GET") {
-    requireDB(env);
-    const data=await env.DB.prepare("SELECT slug,title,summary,target_amount,collected_amount,category FROM campaigns WHERE status='ACTIVE' ORDER BY created_at DESC LIMIT 30").all();
-    return json({campaigns:data.results||[]});
+    return json(await neonRequest(env, "/public/campaigns", null, "GET"));
   }
   if(path==="/webhooks/dipayuk"&&request.method==="POST")return json({ok:false,error:"Webhook Dipayuk belum diaktifkan sebelum signature merchant diverifikasi."},503);
   return json({error:"Endpoint tidak ditemukan."},404);
