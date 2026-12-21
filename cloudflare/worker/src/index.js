@@ -593,6 +593,20 @@ async function apiRoute(request, env, path) {
     const user = await requireUser(request, env);
     return json(await neonRequest(env, "/internal/wallet", { sessionHash:user.token_hash }));
   }
+  const receiptMatch = path.match(/^\/api\/donations\/([0-9a-f-]{36})$/i);
+  if (receiptMatch && request.method === "GET") {
+    const user = await requireUser(request, env);
+    const donationId = receiptMatch[1];
+    const q = new URLSearchParams({
+      select:"id,status,amount,created_at",
+      id:"eq." + donationId,
+      user_id:"eq." + user.id,
+      limit:"1"
+    });
+    const rows = await dataApiRequest(env, "donations?" + q.toString());
+    const d = rows?.[0];
+    return json({ donation:d ? { id:d.id, status:d.status, amount:d.amount, created_at:d.created_at } : null });
+  }
   if (path === "/api/donations" && request.method === "POST") {
     const user = await requireUser(request, env);
     const csrf = request.headers.get("x-csrf-token") || "";
@@ -632,7 +646,7 @@ function staticPageForPath(path) {
     "/donasi": "donasi.html", "/donasi.html": "donasi.html",
     "/konfirmasi-donasi": "konfirmasi_donasi.html",
     "/pembayaran": "pembayaran.html", "/topup": "pembayaran.html",
-    "/pembayaran/berhasil": "pembayaran_berhasil.html",
+    "/pembayaran/berhasil": "pembayaran_berhasil.html", "/donasi/berhasil": "pembayaran_berhasil.html",
     "/faq": "faq.html", "/syarat-ketentuan": "syarat-ketentuan.html",
     "/tentang": "tentang-donasikita.html",
     "/lupa-katasandi": "lupa_katasandi.html",
@@ -642,6 +656,17 @@ function staticPageForPath(path) {
   if (/^\/campaign\/[^/]+\/cerita$/.test(path)) return "cerita.html";
   if (/^\/campaign\/[^/]+$/.test(path)) return "detail_post.html";
   return null;
+}
+
+async function serveStaticAsset(request, env, assetPath) {
+  const target = new URL(assetPath, request.url);
+  const response = await env.ASSETS.fetch(new Request(target, request));
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(headersBase)) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
+  headers.set("cache-control", "no-store");
+  return new Response(response.body, { status:response.status, headers });
 }
 
 async function route(request,env) {
@@ -658,14 +683,14 @@ async function route(request,env) {
   if(path==="/auth/google"&&request.method==="GET")return googleStart(request,env);
   if(path==="/auth/google/callback"&&request.method==="GET")return googleCallback(request,env);
   if (request.method === "GET" && env.ASSETS && (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/"))) {
-    return env.ASSETS.fetch(request);
+    return serveStaticAsset(request, env, path);
   }
   const user=await currentSession(request,env);
   if (request.method === "GET" && env.ASSETS) {
     const pageFile = staticPageForPath(path);
     if (pageFile) {
       const assetUrl = new URL("/" + pageFile, request.url);
-      return env.ASSETS.fetch(new Request(assetUrl, request));
+      return serveStaticAsset(request, env, "/" + pageFile);
     }
   }
   if(path==="/"&&request.method==="GET")return home(request,env,user);
