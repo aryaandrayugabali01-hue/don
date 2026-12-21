@@ -75,7 +75,7 @@ Acceptance: setiap tindakan Admin dibatasi role, tercatat, dan dapat ditelusuri.
 ### B2. Akun Admin tunggal
 1. Gunakan satu akun Admin yang ditetapkan melalui `ADMIN_EMAIL`.
 2. Admin mengelola kampanye melalui satu halaman panel sederhana.
-3. Tidak disediakan menu manajemen Admin, Admin, atau pengaturan role di dalam aplikasi.
+3. Tidak disediakan menu manajemen akun atau pengaturan role di dalam aplikasi.
 
 Acceptance: hanya satu akun yang mendapat role Admin melalui allowlist email; akun Member tetap dapat menggunakan fitur donasi.
 
@@ -146,7 +146,7 @@ Acceptance: aplikasi stabil, saldo cocok, dan operasional punya pemilik serta pr
 
 ## Titik tindakan yang diperlukan untuk integrasi
 
-Tidak diperlukan tindakan pemilik untuk melanjutkan pekerjaan coding dan pengujian internal saat ini. Input berikut baru diperlukan pada tahap integrasi terkait:
+Tidak diperlukan tindakan tambahan untuk melanjutkan pekerjaan coding dan pengujian internal saat ini. Input berikut baru diperlukan pada tahap integrasi terkait:
 - Google OAuth Client ID, Client Secret, dan email Google untuk `ADMIN_EMAIL`.
 - Dokumentasi merchant Dipayuk dan kredensial sandbox; kredensial produksi setelah uji sandbox.
 - Akses DNS/domain custom saat masuk tahap C3.
