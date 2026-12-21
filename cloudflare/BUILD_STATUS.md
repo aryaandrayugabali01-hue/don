@@ -36,7 +36,7 @@ Database routines present:
 - `auth_google_sync`: creates or updates a verified Google user, provisions an empty wallet, and opens a server session.
 - `create_campaign_draft`: validates Admin role, creates a draft, and writes an audit entry.
 
-Postgres migration source: `cloudflare/migrations-neon/0001_initial_postgres.sql`.
+Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; Admin-only role migration: `cloudflare/migrations-neon/0005_admin_only_roles.sql`.
 
 ## Full implementation roadmap
 See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan and acceptance criteria.
