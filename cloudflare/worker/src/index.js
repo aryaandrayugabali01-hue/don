@@ -637,20 +637,25 @@ async function apiRoute(request, env, path) {
 function staticPageForPath(path) {
   const fixed = {
     "/": "index.html", "/index.html": "index.html",
-    "/kategori": "kategori.html", "/kategori/kemanusiaan": "kategori_kemanusiaan.html",
-    "/login": "login.html", "/login.html": "login.html",
+    "/kategori": "kategori.html", "/kategori.html": "kategori.html",
+    "/kategori/kemanusiaan": "kategori_kemanusiaan.html", "/kategori_kemanusiaan.html": "kategori_kemanusiaan.html",
+    "/login": "login.html", "/login.html": "login.html", "/before_login.html": "before_login.html",
     "/daftar": "daftar.html", "/daftar.html": "daftar.html",
     "/akun": "akun.html", "/akun.html": "akun.html",
-    "/profil": "profile.html", "/profil/edit": "edit_profile.html",
-    "/riwayat": "riwayat.html", "/wallet": "riwayat.html",
+    "/profil": "profile.html", "/profile.html": "profile.html",
+    "/profil/edit": "edit_profile.html", "/edit_profile.html": "edit_profile.html",
+    "/riwayat": "riwayat.html", "/riwayat.html": "riwayat.html", "/wallet": "riwayat.html",
     "/donasi": "donasi.html", "/donasi.html": "donasi.html",
-    "/konfirmasi-donasi": "konfirmasi_donasi.html",
-    "/pembayaran": "pembayaran.html", "/topup": "pembayaran.html",
-    "/pembayaran/berhasil": "pembayaran_berhasil.html", "/donasi/berhasil": "pembayaran_berhasil.html",
-    "/faq": "faq.html", "/syarat-ketentuan": "syarat-ketentuan.html",
-    "/tentang": "tentang-donasikita.html",
-    "/lupa-katasandi": "lupa_katasandi.html",
-    "/ubah-katasandi": "ubah_katasandi.html"
+    "/detail_post.html": "detail_post.html", "/cerita.html": "cerita.html",
+    "/konfirmasi-donasi": "konfirmasi_donasi.html", "/konfirmasi_donasi.html": "konfirmasi_donasi.html",
+    "/pembayaran": "pembayaran.html", "/pembayaran.html": "pembayaran.html", "/topup": "pembayaran.html",
+    "/pembayaran/berhasil": "pembayaran_berhasil.html", "/pembayaran_berhasil.html": "pembayaran_berhasil.html",
+    "/donasi/berhasil": "pembayaran_berhasil.html",
+    "/faq": "faq.html", "/faq.html": "faq.html", "/faq2.html": "faq2.html",
+    "/syarat-ketentuan": "syarat-ketentuan.html", "/syarat-ketentuan.html": "syarat-ketentuan.html", "/syarat-ketentuan2.html": "syarat-ketentuan2.html",
+    "/tentang": "tentang-donasikita.html", "/tentang-donasikita.html": "tentang-donasikita.html", "/tentang-donasikita2.html": "tentang-donasikita2.html",
+    "/lupa-katasandi": "lupa_katasandi.html", "/lupa_katasandi.html": "lupa_katasandi.html",
+    "/ubah-katasandi": "ubah_katasandi.html", "/ubah_katasandi.html": "ubah_katasandi.html", "/ubah_katasandi2.html": "ubah_katasandi2.html"
   };
   if (fixed[path]) return fixed[path];
   if (/^\/campaign\/[^/]+\/cerita$/.test(path)) return "cerita.html";
