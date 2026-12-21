@@ -1,48 +1,51 @@
-# DonasiKita on Cloudflare
+# DonasiKita on Cloudflare + Neon
 
-Runtime: Cloudflare Workers (JavaScript module Worker) + D1 (SQLite semantics).
+Frontend/runtime: Cloudflare Workers (JavaScript module Worker).
+Database: Neon Free PostgreSQL.
 Repository: aryaandrayugabali01-hue/don
-Worker name: donasikita
-Intended temporary URL: https://donasikita.premiumdigital-id.workers.dev
+Worker: donasikita
+Temporary URL: https://donasikita.premiumdigital-id.workers.dev
+Neon project: delicate-morning-92906819
+Neon branch: br-ancient-glitter-biatocg4 (main)
+Neon database: donasikita
+Region: aws-ap-southeast-1
 
-The PHP-native prototype under application/ remains preserved. Cloudflare Workers do not execute native PHP applications; this is the Cloudflare runtime for the app.
+The PHP-native prototype under application/ remains preserved. Cloudflare Workers do not execute native PHP applications; the Cloudflare runtime is the frontend/API edge target.
 
-## Stage 01
-- Mobile-first public campaign landing page and campaign detail.
-- Google OAuth authorization-code flow with PKCE, state validation and verified Google UserInfo.
-- Secure HttpOnly session cookie, D1-backed sessions, logout and CSRF validation.
-- Member wallet and immutable ledger.
-- SQLite triggers prevent negative wallet balances and apply ledger entries.
-- Wallet-funded donations use a D1 batch, unique idempotency keys and campaign accounting.
-- Admin/owner draft campaign creation with audit log.
-- Dipayuk payment boundary closed until merchant protocol is verified.
+## Why Neon is used
+The Cloudflare account reached its limit of 10 D1 databases. A dedicated D1 database creation returned error 7406. No existing project's D1 database was reused or changed. The alternative is Neon Free PostgreSQL, leaving the already-deployed Worker in place.
 
-## Cloudflare resource status
-The primary Cloudflare account is connected. It already has 10 D1 databases. Creating donasikita-db returned Cloudflare error 7406: system limit reached (databases per account 10). Existing databases belong to other projects and have not been modified or deleted. The D1 migration is ready but not applied. A new D1 database or deliberate plan/quota change is needed before persistent app features can be enabled.
+Neon Free plan allowance currently includes 100 CU-hours/project/month, 1 GB Postgres storage/project, 5 GB public network transfer/project/month, 10 branches/project, 6-hour instant restore history, and scale-to-zero after five minutes of inactivity. The Free plan has no uptime SLA and no scheduled backup plan.
 
-## Secrets required later
-- GOOGLE_CLIENT_ID
-- GOOGLE_CLIENT_SECRET
-- OWNER_EMAIL
-- DIPAYUK_ENABLED (keep false until merchant protocol is verified)
-- Dipayuk API credentials and webhook secret only after implementation is completed.
+## Neon database
+The PostgreSQL schema is stored in `migrations-neon/0001_initial_postgres.sql` and has already been applied to the dedicated Neon database.
 
-OAuth redirect URI after Worker deployment:
-https://donasikita.premiumdigital-id.workers.dev/auth/google/callback
+Tables:
+- users, sessions, wallets
+- campaigns, payment_orders, donations
+- wallet_ledger, webhook_events
+- admin_audit_logs, system_settings
 
-Add that exact URI to the Google OAuth web client after the app URL is confirmed.
+Database routines:
+- `wallet_ledger_apply`: atomically serializes wallet credits/debits and blocks negative balances.
+- `donate_from_wallet`: locks the campaign and wallet, validates funds, writes donation/ledger, and accounts for campaign collection in one database transaction.
+- `settle_topup`: checks payment status, exact amount and currency, and provider-event idempotency before crediting the wallet.
+
+Neon Managed Auth (Better Auth) has been provisioned. The Google provider is present with Neon's shared development credentials. Production must replace this with the application's own Google OAuth client ID and secret.
+
+## Current integration boundary
+The Cloudflare Worker is deployed and workers.dev is enabled, but its current source still expects a D1 binding. It is not yet connected to Neon. The next engineering stage is to port the Worker data/auth handlers to the Neon serverless driver or deploy a Neon Function API, then point the Cloudflare frontend at that API.
+
+The D1 configuration template is retained for reference only; it is not the active database for this project.
 
 ## Dipayuk
-Invoice creation and webhook crediting are not enabled. The exact provider domain, API base URL, access-token method, required request fields, response fields, signature algorithm/header and event lifecycle must be verified against the merchant account docs. Search results for the distinct docs.dipay.id service must not be assumed to describe dipayuk.com.
+Invoice creation and webhook crediting are disabled. The exact merchant API base URL, authentication method, request/response schema, signature header/algorithm and event lifecycle must be verified against the merchant account documentation for dipayuk.com. No provider endpoint or signature format is guessed.
 
-## Deployment order
-1. Resolve D1 account capacity and create donasikita-db.
-2. Apply migrations/0001_initial.sql.
-3. Bind D1 as DB to the Worker.
-4. Deploy Worker and enable its workers.dev subdomain.
-5. Set Google OAuth secrets and owner email.
-6. Test Google login, session expiration, wallet ledger and donations.
-7. Implement and sandbox-test Dipayuk.
-8. Add custom domain last.
+## Launch order
+1. Finish the Neon-backed API and connect it to the Cloudflare Worker.
+2. Verify Google sign-in, user sessions, member/admin/owner permissions, wallet and campaign workflows.
+3. Implement and sandbox-test Dipayuk invoices, signed webhooks and payment reconciliation.
+4. Configure the production Google OAuth client and its exact redirect/callback origins.
+5. Add the custom domain last.
 
-Do not accept real user funds until payment reconciliation, fraud controls, ledger accounting, Indonesian fundraising/payment regulatory review and production tests are complete.
+Never accept real funds until payment reconciliation, fraud controls, wallet accounting, Indonesian fundraising/payment regulatory review, backups and production tests are complete.
