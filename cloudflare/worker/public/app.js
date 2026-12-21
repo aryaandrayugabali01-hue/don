@@ -58,7 +58,7 @@ function confirmDonation(){
  if(!c||c.is_simulation===true){shell('Konfirmasi Donasi','<div class="notice">Kampanye tidak ditemukan atau merupakan data simulasi. Donasi tidak dapat diproses.</div><a class="btn alt" href="/kategori">Kembali ke kampanye</a>');return;}
  if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000){shell('Konfirmasi Donasi','<div class="error">Nominal donasi tidak valid.</div><a class="btn" href="/donasi?slug='+encodeURIComponent(slug)+'">Kembali</a>');return;}
  shell('Konfirmasi Donasi','<span class="eyebrow">LANGKAH TERAKHIR</span><h1 class="title">Konfirmasi donasi</h1><div class="card"><p class="muted">Kampanye</p><strong>'+esc(c.title)+'</strong><div class="row"><span>Nominal donasi</span><strong>'+money(amount)+'</strong></div><div class="row"><span>Saldo tersedia</span><strong>'+money(wallet.balance)+'</strong></div><div class="row"><span>Sisa saldo</span><strong>'+money(Number(wallet.balance)-amount)+'</strong></div></div><div id="form-error"></div><button id="confirm" class="btn" '+(amount>Number(wallet.balance)?'disabled':'')+'>Konfirmasi dan donasi</button><p class="muted">Saldo diproses atomik pada database. Saldo negatif dan transaksi duplikat dicegah.</p>');
- $('#confirm').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Memproses…';try{const r=await api('/api/donations',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({slug:slug,amount:amount,message:query.get('message')||'',anonymous:query.get('anonymous')==='1'})});location.href='/pembayaran/berhasil?ref='+encodeURIComponent(r.id||'');}catch(err){showError(err.message);b.disabled=amount>Number(wallet.balance);b.textContent='Konfirmasi dan donasi';}});
+ $('#confirm').addEventListener('click',async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Memproses…';try{const r=await api('/api/donations',{method:'POST',headers:{'idempotency-key':crypto.randomUUID()},body:JSON.stringify({slug:slug,amount:amount,message:query.get('message')||'',anonymous:query.get('anonymous')==='1'})});location.href='/donasi/berhasil?id='+encodeURIComponent(r.id||'');}catch(err){showError(err.message);b.disabled=amount>Number(wallet.balance);b.textContent='Konfirmasi dan donasi';}});
 }
 function walletPage(){
  const tx=wallet.transactions||[];
@@ -75,8 +75,20 @@ function authPage(register){
  shell(register?'Daftar':'Masuk','<div class="card" style="text-align:center;padding:25px 16px"><img src="/dist/assets/images/Vector.png" width="56" height="56" alt="Logo"><span class="eyebrow">'+(register?'BUAT AKUN DONATUR':'SELAMAT DATANG KEMBALI')+'</span><h1 class="title">'+(register?'Bergabung dengan DonasiKita':'Masuk ke DonasiKita')+'</h1><p class="muted">Gunakan Google untuk masuk. Akun donatur dibuat otomatis pada login pertama. Hak Admin hanya diberikan pada email yang ditetapkan di konfigurasi Worker.</p><a class="btn" href="/auth/google" style="width:100%">Lanjutkan dengan Google</a><p class="muted">'+(register?'Sudah memiliki akun? ':'Belum memiliki akun? ')+'<a href="'+(register?'/login':'/daftar')+'">'+(register?'Masuk':'Daftar')+'</a></p></div>');
 }
 function infoPage(title,html){shell(title,'<span class="eyebrow">DONASIKITA</span><h1 class="title">'+esc(title)+'</h1><div class="static">'+(html||'<p class="muted">Informasi belum tersedia.</p>')+'</div>');}
-function paymentPage(success){
- if(success){shell('Donasi Berhasil','<div style="text-align:center;padding:25px 5px"><div style="font-size:45px;color:var(--g)">✓</div><h1 class="title">Donasi berhasil dicatat</h1><p class="muted">Terima kasih telah berbagi kebaikan. Referensi transaksi: '+esc(query.get('ref')||'-')+'</p><a class="btn" href="/riwayat">Lihat riwayat transaksi</a> <a class="btn alt" href="/">Kembali ke beranda</a></div>');return;}
+async function paymentPage(success){
+ if(success){
+  if(!auth.user){authPage(false);return;}
+  const id=query.get('id')||'';
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){shell('Status donasi','<div class="notice">Referensi donasi tidak valid.</div><a class="btn" href="/riwayat">Lihat riwayat</a>');return;}
+  try{
+   const receipt=await api('/api/donations/'+encodeURIComponent(id));
+   const d=receipt.donation;
+   if(!d){shell('Status donasi','<div class="notice">Transaksi tidak ditemukan atau bukan milik akun ini.</div><a class="btn" href="/riwayat">Kembali ke riwayat</a>');return;}
+   if(d.status!=='CONFIRMED'){shell('Status donasi','<div class="notice">Status donasi saat ini: '+esc(d.status)+'. Riwayat akan menampilkan pembaruan setelah diproses.</div><a class="btn" href="/riwayat">Lihat riwayat</a>');return;}
+   shell('Donasi Berhasil','<div style="text-align:center;padding:25px 5px"><div style="font-size:45px;color:var(--g)">✓</div><h1 class="title">Donasi berhasil dicatat</h1><p class="muted">Transaksi terverifikasi pada akun ini.</p><div class="card"><div class="row"><span>Referensi</span><strong>'+esc(d.id)+'</strong></div><div class="row"><span>Nominal</span><strong>'+money(d.amount)+'</strong></div><div class="row"><span>Status</span><strong class="positive">'+esc(d.status)+'</strong></div><div class="row"><span>Waktu</span><strong>'+esc(d.created_at)+'</strong></div></div><a class="btn" href="/riwayat">Lihat riwayat transaksi</a></div>');
+  }catch(e){shell('Status donasi','<div class="error">'+esc(e.message)+'</div><a class="btn" href="/riwayat">Kembali ke riwayat</a>');}
+  return;
+ }
  shell('Top Up Saldo','<h1 class="title">Top up saldo</h1><div class="notice">Pembayaran QRIS dan Virtual Account belum aktif. Integrasi merchant Dipayuk menunggu verifikasi endpoint, autentikasi, dan signature webhook. Halaman ini tidak membuat invoice atau menerima pembayaran.</div><div class="card"><p class="muted">Saldo saat ini</p><h2>'+money(wallet.balance)+'</h2><button class="btn" disabled>Top up belum tersedia</button></div><a href="/wallet" class="chip">Kembali ke saldo</a>');
 }
 async function init(){
@@ -95,7 +107,8 @@ async function init(){
  if(path==='/login'||path==='/login.html'||path==='/lupa-katasandi'||path==='/lupa_katasandi.html'||path==='/ubah-katasandi'||path==='/ubah_katasandi.html'||path==='/ubah_katasandi2.html')return authPage(false);
  if(path==='/daftar'||path==='/daftar.html')return authPage(true);
  if(path==='/pembayaran'||path==='/topup')return auth.user?paymentPage(false):authPage(false);
- if(path==='/pembayaran/berhasil'||path==='/pembayaran_berhasil.html')return paymentPage(true);
+ if(path==='/donasi/berhasil')return paymentPage(true);
+ if(path==='/pembayaran/berhasil'||path==='/pembayaran_berhasil.html')return paymentPage(false);
  if(path==='/faq'||path==='/faq.html'||path==='/faq2.html')return infoPage('Pusat Bantuan',oldHtml);
  if(path==='/syarat-ketentuan'||path==='/syarat-ketentuan.html'||path==='/syarat-ketentuan2.html')return infoPage('Syarat & Ketentuan',oldHtml);
  if(path==='/tentang'||path==='/tentang-donasikita.html'||path==='/tentang-donasikita2.html')return infoPage('Tentang DonasiKita',oldHtml);
