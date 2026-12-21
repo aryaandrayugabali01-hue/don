@@ -342,6 +342,35 @@ async function neonRequest(env, path, payload = null, method = "POST") {
       throw error;
     }
   }
+  if (path === "/internal/owner/users/list") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user || user.role !== "owner") throw new HttpError(user ? 403 : 401,"Akses Owner diperlukan.");
+    const q = new URLSearchParams({ select:"id,email,display_name,role,status,created_at",order:"created_at.desc",limit:"100" });
+    return { users:await dataApiRequest(env,"users?"+q.toString()) || [] };
+  }
+  if (path === "/internal/owner/users/role") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user || user.role !== "owner") throw new HttpError(user ? 403 : 401,"Akses Owner diperlukan.");
+    const targetUserId = String(payload?.targetUserId || "");
+    const newRole = String(payload?.newRole || "").toLowerCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      throw new HttpError(400,"ID pengguna tidak valid.");
+    }
+    if (!["member","admin"].includes(newRole)) throw new HttpError(400,"Role tujuan tidak valid.");
+    try {
+      const rows = await dataApiRequest(env,"rpc/set_user_role","POST",{
+        p_actor_user_id:user.id, p_target_user_id:targetUserId, p_new_role:newRole
+      });
+      return rows?.[0] || {};
+    } catch (error) {
+      const message = String(error?.message || "");
+      if (message.includes("TARGET_USER_NOT_FOUND")) throw new HttpError(404,"Pengguna tidak ditemukan.");
+      if (message.includes("OWNER_ROLE_PROTECTED")) throw new HttpError(403,"Role Owner dilindungi.");
+      if (message.includes("SELF_ROLE_CHANGE_BLOCKED")) throw new HttpError(409,"Owner tidak dapat mengubah role akunnya sendiri.");
+      if (message.includes("INVALID_TARGET_ROLE")) throw new HttpError(400,"Role tujuan tidak valid.");
+      throw error;
+    }
+  }
   if (path === "/internal/donations") {
     const user = await loadDatabaseSession(env,payload?.sessionHash);
     if (!user) throw new HttpError(401,"Sesi tidak valid.");
@@ -497,7 +526,23 @@ async function adminPage(env,user) {
     const rejection=c.rejection_reason?'<div class="muted">Alasan: '+esc(c.rejection_reason)+'</div>':'';
     return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+'</div></div>';
   }).join("");
-  const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
+  let ownerSection="";
+  if(user.role==="owner") {
+    const ownerData=await neonRequest(env,"/internal/owner/users/list",{sessionHash:user.token_hash});
+    const userRows=(ownerData.users||[]).map(target=>{
+      let controls="";
+      if(target.role==="admin" && target.id!==user.id) {
+        controls='<form class="inline-form" method="post" action="/owner/users/role"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="target_user_id" value="'+esc(target.id)+'"><input type="hidden" name="new_role" value="member"><button class="pill" type="submit">Cabut Admin</button></form>';
+      } else if(target.role==="member" && target.status==="active" && target.id!==user.id) {
+        controls='<form class="inline-form" method="post" action="/owner/users/role"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="target_user_id" value="'+esc(target.id)+'"><input type="hidden" name="new_role" value="admin"><button class="pill" type="submit">Jadikan Admin</button></form>';
+      } else if(target.role==="owner") {
+        controls='<span class="muted">Dilindungi</span>';
+      }
+      return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(target.display_name)+'</strong><div class="muted">'+esc(target.email)+'</div><span class="label">'+esc(target.role.toUpperCase())+' · '+esc(target.status)+'</span></div><div class="row-actions">'+controls+'</div></div>';
+    }).join("");
+    ownerSection='<section class="panel owner-panel"><span class="eyebrow">KONTROL OWNER</span><h2>Manajemen Admin</h2><p class="muted">Hanya Owner yang dapat mengangkat atau mencabut role Admin. Akun Owner tidak dapat diubah dari panel ini.</p>'+(userRows||'<p class="muted">Belum ada akun terdaftar.</p>')+'</section>';
+  }
+  const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div>'+ownerSection+'</section>';
   return html(layout("Panel Pengelola",content,user));
 }
 
@@ -555,6 +600,21 @@ async function handlePost(request, env, path, user) {
       sessionHash:current.token_hash,campaignId,action,reason
     });
     return redirect("/admin",[["set-cookie","dk_flash="+encodeURIComponent("Status kampanye berhasil diperbarui.")+"; Path=/; Max-Age=30; Secure; SameSite=Lax"]]);
+  }
+  if (path === "/owner/users/role") {
+    requireDB(env);
+    const current = user || await requireUser(request,env);
+    if (current.role !== "owner") throw new HttpError(403,"Akses Owner diperlukan.");
+    await verifyCsrf(request,current);
+    const f=await formData(request);
+    const targetUserId=String(f.get("target_user_id")||"").trim();
+    const newRole=String(f.get("new_role")||"").trim().toLowerCase();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId))throw new HttpError(400,"ID pengguna tidak valid.");
+    if(!["member","admin"].includes(newRole))throw new HttpError(400,"Role tujuan tidak valid.");
+    await neonRequest(env,"/internal/owner/users/role",{
+      sessionHash:current.token_hash,targetUserId,newRole
+    });
+    return redirect("/admin",[["set-cookie","dk_flash="+encodeURIComponent("Role pengguna berhasil diperbarui.")+"; Path=/; Max-Age=30; Secure; SameSite=Lax"]]);
   }
   if (path === "/topup") throw new HttpError(503,"Top up QRIS menunggu integrasi Dipayuk merchant yang sudah diverifikasi.");
   throw new HttpError(404,"Halaman tidak ditemukan.");
