@@ -19,6 +19,7 @@ Updated: 2026-12-21
 - Cloudflare Durable Object class `JwtSigningKeyStore` was deployed with SQLite storage migration tag `v1`.
 - The Durable Object creates and stores its RS256 signing pair internally; the Worker signs short-lived service JWTs without embedding a private key in source code or a plain-text variable.
 - Cloudflare settings confirm `JWT_KEY_STORE` and `NEON_DATA_API_URL` bindings.
+- Latest Admin-only Worker version `79b402b1-bb30-49f3-b3f6-2e7f445d39d0` is deployed at 100% traffic.
 - JWT role: `donasikita_service`; Neon Data API role claim path: `$.role`.
 - Runtime HTTP smoke test against JWKS and `/api/health` is still pending external endpoint verification. Deployment/configuration success is confirmed; end-to-end request success is not yet claimed.
 
@@ -35,6 +36,7 @@ Database routines present:
 - `settle_topup`: checks payment order state, exact amount/currency and provider-event idempotency before wallet credit.
 - `auth_google_sync`: creates or updates a verified Google user, provisions an empty wallet, and opens a server session.
 - `create_campaign_draft`: validates Admin role, creates a draft, and writes an audit entry.
+- Migration `0005_admin_only_roles.sql` is applied: the `users.role` constraint accepts only `member` and `admin`; former role-management function is removed. Current user count is zero.
 
 Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; Admin-only role migration: `cloudflare/migrations-neon/0005_admin_only_roles.sql`.
 
