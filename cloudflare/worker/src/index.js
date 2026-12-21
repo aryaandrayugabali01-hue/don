@@ -108,7 +108,7 @@ const css = [
 ".hero{border-radius:28px;background:linear-gradient(120deg,#376a27,#60943e);color:white;padding:57px 6%;display:flex;justify-content:space-between;align-items:center;gap:20px;overflow:hidden;margin-top:18px}.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#8dbb68}.hero h1{font:800 clamp(36px,5vw,56px)/1.12 Manrope,sans-serif;letter-spacing:-2px;margin:13px 0}.hero h1 span{color:#d8efb8}.hero p{max-width:500px;color:#e5efdf}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.art{width:230px;height:210px;border-radius:50%;background:#d8ecb5;display:grid;place-items:center;color:#477d31;font-size:80px;flex:none;box-shadow:0 0 0 20px #ffffff12,0 0 0 42px #ffffff0a}",
 ".btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:99px;padding:12px 19px;background:var(--g);color:white;font-weight:800;cursor:pointer}.btn.light{background:white;color:var(--g2)}.btn:disabled{opacity:.5;cursor:not-allowed}",
 ".section{padding:48px 0}.section h2,.page-title{font:800 28px Manrope,sans-serif;margin:7px 0}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card,.panel{background:white;border:1px solid var(--line);border-radius:19px;overflow:hidden}.card-body{padding:18px}.cover{height:160px;background:linear-gradient(135deg,#e9f3df,#cfe5bb);display:grid;place-items:center;color:var(--g);font:800 24px Manrope,sans-serif}.label{font-size:9px;color:var(--g);font-weight:800;letter-spacing:1.2px}.card h3{font:800 16px Manrope,sans-serif;margin:7px 0}.progress{height:7px;background:#edf2e9;border-radius:20px;overflow:hidden;margin:12px 0}.progress span{display:block;height:100%;background:#79ae50}.stats{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:14px}.empty{background:white;border:1px dashed #dbe6d2;text-align:center;padding:36px 20px;border-radius:20px}.empty strong{font:800 18px Manrope}",
-".panel{padding:24px}.panel h2{font:800 19px Manrope;margin:0 0 15px}.balance{background:linear-gradient(115deg,#376a27,#60943e);color:white;border-radius:22px;padding:27px;display:flex;justify-content:space-between;align-items:center;gap:15px}.balance small{color:#d7e9c9;letter-spacing:1.2px;font-weight:800}.balance strong{display:block;font:800 32px Manrope;margin-top:5px}.form{display:grid;gap:12px}.form label{font-size:12px;font-weight:700}.form input:not([type=checkbox]),.form textarea,.form select{width:100%;border:1px solid #dce7d5;background:#fcfdfb;padding:12px;border-radius:11px;margin-top:5px;outline:none}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}.positive{color:var(--g);font-weight:800}.negative{color:#a33d3d;font-weight:800}.notice{padding:15px 17px;background:#fff7df;color:#785b16;border-radius:13px;font-size:13px}.auth{max-width:440px;margin:55px auto;padding:32px;text-align:center}.auth h1{font:800 27px Manrope}.footer{padding:25px 0;margin-top:50px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.error{padding:13px 16px;background:#fff0f0;color:#933;border-radius:12px;margin:16px 0;font-size:13px}",
+".panel{padding:24px}.panel h2{font:800 19px Manrope;margin:0 0 15px}.campaign-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}.campaign-meta{min-width:0}.row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.inline-form{display:flex;gap:6px;align-items:center}.inline-form input{width:150px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11px}.row-actions .pill{font-size:11px;padding:7px 10px}.balance{background:linear-gradient(115deg,#376a27,#60943e);color:white;border-radius:22px;padding:27px;display:flex;justify-content:space-between;align-items:center;gap:15px}.balance small{color:#d7e9c9;letter-spacing:1.2px;font-weight:800}.balance strong{display:block;font:800 32px Manrope;margin-top:5px}.form{display:grid;gap:12px}.form label{font-size:12px;font-weight:700}.form input:not([type=checkbox]),.form textarea,.form select{width:100%;border:1px solid #dce7d5;background:#fcfdfb;padding:12px;border-radius:11px;margin-top:5px;outline:none}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}.positive{color:var(--g);font-weight:800}.negative{color:#a33d3d;font-weight:800}.notice{padding:15px 17px;background:#fff7df;color:#785b16;border-radius:13px;font-size:13px}.auth{max-width:440px;margin:55px auto;padding:32px;text-align:center}.auth h1{font:800 27px Manrope}.footer{padding:25px 0;margin-top:50px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.error{padding:13px 16px;background:#fff0f0;color:#933;border-radius:12px;margin:16px 0;font-size:13px}",
 "@media(max-width:760px){.hero{padding:35px 25px}.art{display:none}.grid{grid-template-columns:1fr 1fr}.nav{height:65px}.links{gap:8px;font-size:11px}.wrap{padding:0 16px}.section{padding:34px 0}.balance{flex-direction:column;align-items:flex-start}.balance .btn{width:100%}}@media(max-width:430px){.grid{grid-template-columns:1fr}.hero h1{font-size:37px}.links .optional{display:none}}"
 ].join("");
 
@@ -305,7 +305,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
   if (path === "/internal/admin/campaigns/list") {
     const user = await loadDatabaseSession(env,payload?.sessionHash);
     if (!user || !["admin","owner"].includes(user.role)) throw new HttpError(user ? 403 : 401,"Akses pengelola diperlukan.");
-    const q = new URLSearchParams({ select:"title,target_amount,collected_amount,status",order:"created_at.desc",limit:"100" });
+    const q = new URLSearchParams({ select:"id,slug,title,summary,target_amount,collected_amount,status,rejection_reason",order:"created_at.desc",limit:"100" });
     return { campaigns:await dataApiRequest(env,"campaigns?"+q.toString()) || [] };
   }
   if (path === "/internal/admin/campaigns/create") {
@@ -317,6 +317,30 @@ async function neonRequest(env, path, payload = null, method = "POST") {
       p_category:String(payload.category || "Umum"), p_target_amount:Number(payload.targetAmount)
     });
     return rows?.[0] || {};
+  }
+  if (path === "/internal/admin/campaigns/status") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user || !["admin","owner"].includes(user.role)) throw new HttpError(user ? 403 : 401,"Akses pengelola diperlukan.");
+    const campaignId = String(payload?.campaignId || "");
+    const action = String(payload?.action || "").toLowerCase();
+    const allowedActions = ["submit","approve","reject","pause","resume","close"];
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId)) {
+      throw new HttpError(400,"ID kampanye tidak valid.");
+    }
+    if (!allowedActions.includes(action)) throw new HttpError(400,"Aksi kampanye tidak valid.");
+    const reason = String(payload?.reason || "").trim().slice(0,1000);
+    try {
+      const rows = await dataApiRequest(env,"rpc/transition_campaign","POST",{
+        p_user_id:user.id, p_campaign_id:campaignId, p_action:action, p_reason:reason || null
+      });
+      return rows?.[0] || {};
+    } catch (error) {
+      const message = String(error?.message || "");
+      if (message.includes("CAMPAIGN_NOT_FOUND")) throw new HttpError(404,"Kampanye tidak ditemukan.");
+      if (message.includes("INVALID_CAMPAIGN_TRANSITION")) throw new HttpError(409,"Perubahan status kampanye tidak diizinkan dari status saat ini.");
+      if (message.includes("REJECTION_REASON_REQUIRED")) throw new HttpError(400,"Alasan penolakan wajib diisi.");
+      throw error;
+    }
   }
   if (path === "/internal/donations") {
     const user = await loadDatabaseSession(env,payload?.sessionHash);
@@ -453,8 +477,27 @@ async function walletPage(env,user) {
 async function adminPage(env,user) {
   if (!["admin","owner"].includes(user.role)) throw new HttpError(403,"Akses pengelola diperlukan.");
   const data = await neonRequest(env, "/internal/admin/campaigns/list", { sessionHash:user.token_hash });
-  const list = (data.campaigns||[]).map(c=>'<div class="row"><div><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div></div><span class="label">'+esc(c.status)+'</span></div>').join("");
-  const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Kampanye baru tersimpan sebagai draft.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
+  const actionForm = (campaign, action, label, extra = "") =>
+    '<form class="inline-form" method="post" action="/admin/campaigns/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_id" value="'+esc(campaign.id)+'"><input type="hidden" name="action" value="'+esc(action)+'">'+extra+'<button class="pill" type="submit">'+esc(label)+'</button></form>';
+  const list = (data.campaigns||[]).map(c=>{
+    const actions=[];
+    if(c.status==="DRAFT") actions.push(actionForm(c,"submit","Ajukan review"));
+    if(c.status==="PENDING_REVIEW") {
+      actions.push(actionForm(c,"approve","Setujui"));
+      actions.push(actionForm(c,"reject","Tolak",'<input name="reason" aria-label="Alasan penolakan" placeholder="Alasan penolakan" maxlength="1000" required>'));
+    }
+    if(c.status==="ACTIVE") {
+      actions.push(actionForm(c,"pause","Jeda"));
+      actions.push(actionForm(c,"close","Tutup"));
+    }
+    if(c.status==="PAUSED") {
+      actions.push(actionForm(c,"resume","Aktifkan"));
+      actions.push(actionForm(c,"close","Tutup"));
+    }
+    const rejection=c.rejection_reason?'<div class="muted">Alasan: '+esc(c.rejection_reason)+'</div>':'';
+    return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+'</div></div>';
+  }).join("");
+  const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
   return html(layout("Panel Pengelola",content,user));
 }
 
@@ -495,6 +538,23 @@ async function handlePost(request, env, path, user) {
       sessionHash:current.token_hash, title, summary, description, category, targetAmount:target
     });
     return redirect("/admin");
+  }
+  if (path === "/admin/campaigns/status") {
+    requireDB(env);
+    const current = user || await requireUser(request,env);
+    if (!["admin","owner"].includes(current.role)) throw new HttpError(403,"Akses pengelola diperlukan.");
+    await verifyCsrf(request,current);
+    const f=await formData(request);
+    const campaignId=String(f.get("campaign_id")||"").trim();
+    const action=String(f.get("action")||"").trim().toLowerCase();
+    const reason=String(f.get("reason")||"").trim().slice(0,1000);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId))throw new HttpError(400,"ID kampanye tidak valid.");
+    if(!["submit","approve","reject","pause","resume","close"].includes(action))throw new HttpError(400,"Aksi kampanye tidak valid.");
+    if(action==="reject"&&!reason)throw new HttpError(400,"Alasan penolakan wajib diisi.");
+    await neonRequest(env,"/internal/admin/campaigns/status",{
+      sessionHash:current.token_hash,campaignId,action,reason
+    });
+    return redirect("/admin",[["set-cookie","dk_flash="+encodeURIComponent("Status kampanye berhasil diperbarui.")+"; Path=/; Max-Age=30; Secure; SameSite=Lax"]]);
   }
   if (path === "/topup") throw new HttpError(503,"Top up QRIS menunggu integrasi Dipayuk merchant yang sudah diverifikasi.");
   throw new HttpError(404,"Halaman tidak ditemukan.");
