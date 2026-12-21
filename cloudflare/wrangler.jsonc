@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "donasikita",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": true },
+    "traces": { "enabled": true }
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "donasikita-db",
+    "database_id": "WAITING_FOR_CLOUDFLARE_D1_QUOTA"
+  }]
+}
