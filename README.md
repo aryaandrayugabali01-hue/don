@@ -2,20 +2,27 @@
 
 Repository aplikasi DonasiKita.
 
-## Implementasi
+## Sumber kebenaran
 
-- [PHP native foundation](./application/README.md)
-- [Cloudflare Workers application](./cloudflare/README.md)
-- [Cloudflare build status](./cloudflare/BUILD_STATUS.md)
+- **Acuan UI/UX:** [DonasiKita-main.zip](./DonasiKita-main.zip)
+- **Audit penyelarasan ZIP:** [ZIP_REFERENCE_AUDIT.md](./cloudflare/ZIP_REFERENCE_AUDIT.md)
+- **Runtime produksi:** [Cloudflare Workers + Neon](./cloudflare/README.md)
+- **Status build:** [BUILD_STATUS.md](./cloudflare/BUILD_STATUS.md)
+- **Roadmap:** [ROADMAP.md](./cloudflare/ROADMAP.md)
 
-## Cloudflare preview
+Folder `application/` adalah prototipe historis PHP/MySQL dan bukan runtime yang dideploy. Runtime aktif adalah Cloudflare Worker `donasikita` dengan Neon PostgreSQL.
+
+## Preview
 
 https://donasikita.premiumdigital-id.workers.dev
 
-Custom domain sengaja ditunda hingga aplikasi dan pengujian selesai.
+Custom domain sengaja menjadi langkah terakhir setelah implementasi dan pengujian selesai.
 
 ## Status saat ini
 
-Worker sudah dideploy dan URL workers.dev diaktifkan. Database D1 belum dapat dibuat karena akun Cloudflare sudah mencapai batas 10 database. Fitur yang membutuhkan penyimpanan (Google login, saldo, kampanye, donasi dan top up) belum dapat diaktifkan sampai kapasitas D1 tersedia.
-
-Dipayuk belum diaktifkan karena kontrak API merchant dan aturan signature webhook untuk dipayuk.com belum diverifikasi.
+- Cloudflare Worker `donasikita` aktif pada workers.dev.
+- Database produksi menggunakan Neon Free PostgreSQL melalui Neon Data API, bukan Cloudflare D1.
+- Kampanye demonstrasi ditandai SIMULASI dan tidak dapat menerima donasi.
+- Secret `ADMIN_EMAIL` sudah dikonfigurasi. Google OAuth Client ID dan Client Secret masih diperlukan untuk mengaktifkan login.
+- Integrasi Dipayuk tetap nonaktif sampai dokumentasi merchant, autentikasi, dan signature webhook terverifikasi.
+- Paket ZIP sudah tersimpan identik di repository; integrasi penuh tampilan/halaman ZIP ke Worker masih menjadi pekerjaan penyelarasan.
