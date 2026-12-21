@@ -274,18 +274,6 @@ async function verifyCsrf(request, user) {
 }
 async function formData(request) { return await request.formData(); }
 
-async function requireUser(request, env) {
-  const user = await currentSession(request, env);
-  if (!user) throw new HttpError(401, "Silakan masuk menggunakan Google terlebih dahulu.");
-  return user;
-}
-async function verifyCsrf(request, user) {
-  const form = await request.clone().formData();
-  const token = String(form.get("csrf") || "");
-  if (!safeEqual(token, user.csrf_token)) throw new HttpError(419, "Token keamanan tidak valid. Muat ulang halaman.");
-}
-async function formData(request) { return await request.formData(); }
-
 async function googleStart(request, env) {
   requireDB(env);
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "Google OAuth belum dikonfigurasi.");
