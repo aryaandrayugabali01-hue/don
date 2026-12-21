@@ -66,3 +66,12 @@ Neon Free project allowance is limited. Use the console usage meter to watch com
 2. Verify JWKS, `/api/health`, session, wallet, campaign details, donation and receipt lookup against the public Worker.
 3. Configure Google OAuth Client ID/Secret and exercise Member/Admin permissions. Google sign-in cannot be verified until credentials are present.
 4. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
+
+## ZIP UI integration final verification — 21 December 2026
+- The Worker adapter now updates the original ZIP page nodes and clones the ZIP campaign-card markup. It does not replace `document.body` or inject a replacement page shell.
+- Five simulation campaign slugs are present in migration `0006_simulation_campaigns.sql`. The UI labels them as simulation and the `donate_from_wallet` routine rejects them.
+- Donor names and prayer cards that were hard-coded in the ZIP are hidden because no verified donor-feed endpoint is available. The receipt screen displays success only after the authenticated user's receipt is returned as `CONFIRMED`.
+- Top-up remains disabled; the static payment amount is replaced with an inactive status.
+- GitHub Actions for PR #1 at commit `f9fd8c3feeb9b2adb18bfa4affa1976f321848f8`: **29/29 integration checks passed**, asset build output **25 HTML pages / 34 build asset files**, dependency audit **0 vulnerabilities**, and Wrangler `deploy --dry-run` bundle validation passed (50.48 KiB / 13.58 KiB gzip).
+- PR #1 remains open and unmerged. This branch was not deployed; production Worker, Neon database, bindings, secrets, OAuth settings and domains were not changed by this integration work.
+- Runtime login and end-to-end transaction smoke tests remain unverified because they require the production OAuth configuration and an authorized deployment. No claim of live login or live donation success is made.
