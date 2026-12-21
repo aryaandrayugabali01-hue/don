@@ -24,7 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Parse Worker module
-        run: node --input-type=module --check < cloudflare/worker/src/index.js
+      - name: Install Worker dependencies
+        working-directory: cloudflare/worker
+        run: npm install --ignore-scripts
+      - name: Build ZIP assets and run integration contract tests
+        working-directory: cloudflare/worker
+        run: npm run check
       - name: Wrangler dry-run bundle and configuration validation
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/donasikita-worker-dist
