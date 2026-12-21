@@ -30,3 +30,5 @@ GRANT EXECUTE ON FUNCTION public.wallet_ledger_apply() TO donasikita_service;
 
 -- payment_orders and webhook_events stay ungranted until the merchant webhook
 -- signature contract is verified and the payment routes are implemented.
+REVOKE ALL ON FUNCTION public.set_user_role(uuid,uuid,text) FROM PUBLIC, anonymous, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_user_role(uuid,uuid,text) TO donasikita_service;
