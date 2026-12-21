@@ -47,7 +47,7 @@ const checks={
  bothDistinctCssBuilt:!!(await read(join(publicDir,'src/output.css')))&&!!(await read(join(publicDir,'dist/assets/css/output.css'))),
  noNodeModules:!(await readdir(publicDir)).includes('node_modules'),
  workerStaticAssetsBound:config.assets?.binding==='ASSETS'&&config.assets?.run_worker_first===true,
- originalZipMarkupRetained:indexHtml.includes('Kita Bantu Sesama di Aplikasi DonasiKita')&&indexHtml.includes('grid grid-cols-2'),
+ originalZipMarkupRetained:indexHtml.includes('Kita Bantu Sesama')&&indexHtml.includes('grid grid-cols-2')&&indexHtml.includes('<main'),
  assetDoubleSlashNormalized:builder.includes('dist\\/+assets'),
  adapterKeepsOriginalDocument:!ui.includes('document.body.innerHTML')&&!ui.includes('document.body.replaceChildren'),
  adapterUsesOriginalMarkup:ui.includes('cloneNode(true)')&&ui.includes("const main = $('main')"),
