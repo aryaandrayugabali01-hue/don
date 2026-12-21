@@ -1,9 +1,12 @@
-# GitHub Sync
+# Historical GitHub Sync Note
 
-Repository: aryaandrayugabali01-hue/don
-Application source: application/
-Reference archive: DonasiKita-main.zip (kept intact in repository root)
+> **ARCHIVED / NOT PRODUCTION.** This note applies only to the earlier PHP/MySQL prototype under `application/`. The active application is Cloudflare Workers + Neon PostgreSQL.
 
-Stage 01 files are committed into the main branch under application/. No live deployment has been performed by these commits.
+Repository: aryaandrayugabali01-hue/don  
+Historical prototype: `application/`  
+UI reference archive: `DonasiKita-main.zip` (root)  
+Active implementation: `cloudflare/worker/src/index.js`
 
-Payment processing remains disabled. Dipayuk integration must be implemented only after the exact merchant API contract is verified.
+The PHP Stage 01 files were committed under `application/` as an experiment. No live PHP deployment was performed by those commits. Do not use the historical PHP/MySQL schema or its former `owner` role as the active production model.
+
+The current Cloudflare deployment, role model, database, integration gates, and UI reference gaps are recorded in [Cloudflare build status](../cloudflare/BUILD_STATUS.md) and [ZIP reference audit](../cloudflare/ZIP_REFERENCE_AUDIT.md).
