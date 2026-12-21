@@ -45,6 +45,14 @@ The Worker has been ported from D1 to Neon Data API and deployed with its Durabl
 
 The deployment/configuration is confirmed. Public HTTP smoke tests and full user-journey verification remain pending; the build status file records these boundaries.
 
+## Account roles
+
+- The application has only `member` and `admin` roles.
+- The single Admin account is selected by the Cloudflare secret `ADMIN_EMAIL` after Google verifies the account email.
+- Other verified Google accounts are provisioned as Member accounts for donor activity.
+- There is no Owner account, Owner page, or in-app role-management screen.
+- Migration `0005_admin_only_roles.sql` applies the role restriction and removes the former role-management database function.
+
 ## Google OAuth
 
 The Worker uses its own Google OAuth code flow with state validation and PKCE. Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the `ADMIN_EMAIL` allowlist. Production Google OAuth credentials must be supplied and configured before users can sign in.
