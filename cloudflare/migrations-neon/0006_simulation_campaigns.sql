@@ -78,3 +78,8 @@ VALUES
   'CONTOH SIMULASI. Program ini mencontohkan bantuan peralatan produksi, bahan baku awal, desain kemasan, dan pelatihan pencatatan usaha sederhana.\n\nSemua data dana terkumpul serta target adalah angka fiktif untuk evaluasi tampilan dan navigasi.',
   60000000,21900000,'Simulasi · Pemberdayaan','ACTIVE',true,NULL)
 ON CONFLICT (slug) DO NOTHING;
+
+-- Store readable line breaks in sample descriptions.
+UPDATE public.campaigns
+SET description=replace(description,chr(92)||'n',chr(10))
+WHERE is_simulation=true AND description LIKE '%'||chr(92)||'n%';
