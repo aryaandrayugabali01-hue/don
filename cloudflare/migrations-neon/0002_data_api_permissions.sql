@@ -17,3 +17,5 @@ GRANT EXECUTE ON FUNCTION public.settle_topup(uuid,text,bigint,text,jsonb) TO do
 
 -- payment_orders and webhook_events stay ungranted until the merchant webhook
 -- signature contract is verified and the payment routes are implemented.
+
+GRANT EXECUTE ON FUNCTION public.transition_campaign(uuid,uuid,text,text) TO donasikita_service;
