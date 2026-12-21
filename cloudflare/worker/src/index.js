@@ -687,17 +687,14 @@ async function route(request,env) {
   if(path.startsWith("/api/")||path==="/webhooks/dipayuk")return apiRoute(request,env,path);
   if(path==="/auth/google"&&request.method==="GET")return googleStart(request,env);
   if(path==="/auth/google/callback"&&request.method==="GET")return googleCallback(request,env);
-  if (request.method === "GET" && env.ASSETS && (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/"))) {
-    return serveStaticAsset(request, env, path);
+  if (request.method === "GET" && env.ASSETS) {
+    if (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/")) {
+      return serveStaticAsset(request, env, path);
+    }
+    const pageFile = staticPageForPath(path);
+    if (pageFile) return serveStaticAsset(request, env, "/" + pageFile);
   }
   const user=await currentSession(request,env);
-  if (request.method === "GET" && env.ASSETS) {
-    const pageFile = staticPageForPath(path);
-    if (pageFile) {
-      const assetUrl = new URL("/" + pageFile, request.url);
-      return serveStaticAsset(request, env, "/" + pageFile);
-    }
-  }
   if(path==="/"&&request.method==="GET")return home(request,env,user);
   if(path==="/login"&&request.method==="GET"){
     const configured=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
