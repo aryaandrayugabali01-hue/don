@@ -360,6 +360,11 @@
           element('p', 'text-sm text-gray-700 mt-2', user.email || ''),
           element('p', 'text-xs font-semibold text-gray-600 mt-2', user.role === 'admin' ? 'ADMIN' : 'DONATUR')
         );
+        if (user.role === 'admin') {
+          const adminLink = element('a', 'inline-flex bg-white text-lime-700 rounded-full px-4 py-2 text-sm font-semibold mt-3', 'Panel Admin');
+          adminLink.href = '/admin';
+          firstPanel.append(adminLink);
+        }
       }
     }
 
