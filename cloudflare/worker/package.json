@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "build:assets": "node scripts/prepare-assets.mjs",
-    "check": "node --check src/index.js && node --check public/app.js && node --check scripts/prepare-assets.mjs",
-    "deploy": "npm run build:assets && npx wrangler deploy --config ../wrangler.jsonc"
+    "check": "npm run build:assets && node --check src/index.js && node --check public/app.js && node --check scripts/prepare-assets.mjs && node --check scripts/verify-contract.mjs && npm test",
+    "deploy": "npm run check && npx wrangler deploy --config ../wrangler.jsonc",
+    "test": "node scripts/verify-contract.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
