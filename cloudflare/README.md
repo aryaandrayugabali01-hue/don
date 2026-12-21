@@ -1,51 +1,40 @@
 # DonasiKita on Cloudflare + Neon
 
-Frontend/runtime: Cloudflare Workers (JavaScript module Worker).
-Database: Neon Free PostgreSQL.
-Repository: aryaandrayugabali01-hue/don
-Worker: donasikita
-Temporary URL: https://donasikita.premiumdigital-id.workers.dev
-Neon project: delicate-morning-92906819
-Neon branch: br-ancient-glitter-biatocg4 (main)
-Neon database: donasikita
-Region: aws-ap-southeast-1
+- Runtime: Cloudflare Workers (JavaScript module Worker).
+- Database: Neon Free PostgreSQL, project `delicate-morning-92906819`, region `aws-ap-southeast-1`.
+- Worker: `donasikita`.
+- Temporary URL: https://donasikita.premiumdigital-id.workers.dev
+- Database: `donasikita`, branch `main`.
+- Build status: [BUILD_STATUS.md](./BUILD_STATUS.md).
 
-The PHP-native prototype under application/ remains preserved. Cloudflare Workers do not execute native PHP applications; the Cloudflare runtime is the frontend/API edge target.
+The PHP-native prototype under `application/` remains preserved. Cloudflare Workers execute the JavaScript Worker target, not the PHP prototype.
 
-## Why Neon is used
-The Cloudflare account reached its limit of 10 D1 databases. A dedicated D1 database creation returned error 7406. No existing project's D1 database was reused or changed. The alternative is Neon Free PostgreSQL, leaving the already-deployed Worker in place.
+## Database connection
+The Neon Data API is enabled on the dedicated database and uses external JWT verification. The Cloudflare Worker calls the Data API with short-lived RS256 JWTs. Its signing key is held in a Cloudflare Durable Object; the public key is exposed through the Worker JWKS endpoint. The deployed Worker settings include the Neon Data API URL and Durable Object namespace binding.
 
-Neon Free plan allowance currently includes 100 CU-hours/project/month, 1 GB Postgres storage/project, 5 GB public network transfer/project/month, 10 branches/project, 6-hour instant restore history, and scale-to-zero after five minutes of inactivity. The Free plan has no uptime SLA and no scheduled backup plan.
+Cloudflare D1 creation was blocked by the account's 10-database limit, so no existing project's D1 database was reused or modified.
 
-## Neon database
-The PostgreSQL schema is stored in `migrations-neon/0001_initial_postgres.sql` and has already been applied to the dedicated Neon database.
+## Database schema
+The PostgreSQL schema and routines are in [migrations-neon/0001_initial_postgres.sql](./migrations-neon/0001_initial_postgres.sql). After provisioning Neon Data API and its `donasikita_service` role, apply [migrations-neon/0002_data_api_permissions.sql](./migrations-neon/0002_data_api_permissions.sql).
 
 Tables:
-- users, sessions, wallets
-- campaigns, payment_orders, donations
-- wallet_ledger, webhook_events
-- admin_audit_logs, system_settings
+- `users`, `sessions`, `wallets`
+- `campaigns`, `payment_orders`, `donations`
+- `wallet_ledger`, `webhook_events`
+- `admin_audit_logs`, `system_settings`
 
 Database routines:
-- `wallet_ledger_apply`: atomically serializes wallet credits/debits and blocks negative balances.
-- `donate_from_wallet`: locks the campaign and wallet, validates funds, writes donation/ledger, and accounts for campaign collection in one database transaction.
-- `settle_topup`: checks payment status, exact amount and currency, and provider-event idempotency before crediting the wallet.
+- `auth_google_sync`: user, wallet and session creation.
+- `create_campaign_draft`: admin/owner campaign draft creation and audit logging.
+- `wallet_ledger_apply`: serialized wallet balance changes and negative-balance prevention.
+- `donate_from_wallet`: atomic wallet donation with idempotency protection.
+- `settle_topup`: payment settlement guard; not exposed until the merchant webhook is verified.
 
-Neon Managed Auth (Better Auth) has been provisioned. The Google provider is present with Neon's shared development credentials. Production must replace this with the application's own Google OAuth client ID and secret.
+## Not yet launch-ready
+- Complete HTTP smoke testing is pending.
+- Production Google OAuth client ID/secret and the intended Owner email are still required.
+- Dipayuk QRIS invoice creation and webhook verification remain disabled pending verified merchant documentation and credentials.
+- Custom domain is intentionally the final step.
+- Neon Free has no uptime SLA or scheduled backups; its quotas are documented in [BUILD_STATUS.md](./BUILD_STATUS.md).
 
-## Current integration boundary
-The Cloudflare Worker is deployed and workers.dev is enabled, but its current source still expects a D1 binding. It is not yet connected to Neon. The next engineering stage is to port the Worker data/auth handlers to the Neon serverless driver or deploy a Neon Function API, then point the Cloudflare frontend at that API.
-
-The D1 configuration template is retained for reference only; it is not the active database for this project.
-
-## Dipayuk
-Invoice creation and webhook crediting are disabled. The exact merchant API base URL, authentication method, request/response schema, signature header/algorithm and event lifecycle must be verified against the merchant account documentation for dipayuk.com. No provider endpoint or signature format is guessed.
-
-## Launch order
-1. Finish the Neon-backed API and connect it to the Cloudflare Worker.
-2. Verify Google sign-in, user sessions, member/admin/owner permissions, wallet and campaign workflows.
-3. Implement and sandbox-test Dipayuk invoices, signed webhooks and payment reconciliation.
-4. Configure the production Google OAuth client and its exact redirect/callback origins.
-5. Add the custom domain last.
-
-Never accept real funds until payment reconciliation, fraud controls, wallet accounting, Indonesian fundraising/payment regulatory review, backups and production tests are complete.
+Never accept real funds until authentication, permissions, wallet accounting, payment reconciliation, backup/restore and production tests are complete.
