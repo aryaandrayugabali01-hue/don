@@ -44,10 +44,12 @@ Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; 
 ## UI reference reconciliation
 - The uploaded ZIP matches the archive already committed at repository root; SHA-256: `5c5a15b0da365a17fa3d631623e50f7e38e6d3e476a1b2b3ed2407d05826c97f`.
 - The ZIP contains 25 static HTML pages and 32 image/icon assets. It does not contain application API, database, session, or production payment logic.
-- The live Worker currently serves its own inline HTML/CSS templates. Its home, campaign detail, login, wallet and Admin views are partial functional counterparts, not a full integration of every ZIP screen.
-- Category, profile, story, donation confirmation, payment status, FAQ, terms and About routes remain to be integrated.
-- Full details and route mapping: [ZIP_REFERENCE_AUDIT.md](./ZIP_REFERENCE_AUDIT.md).
+- Branch `integration/zip-ui-worker-20261221` now contains the ZIP-to-Worker integration; it is staged for review and has not been deployed.
+- The asset build extracts all 25 HTML screens, 32 image/icon assets and both distinct compiled CSS files from the root ZIP. It excludes `node_modules` and adds the Worker UI adapter.
+- Worker routing maps canonical and legacy page paths to the ZIP screens; the UI reads authentication, campaign and wallet data through same-origin Worker API routes.
+- Donation POST is protected by the existing session, CSRF token and UUID idempotency key. Donation receipt lookup is scoped to the authenticated user.
 - The historical PHP/MySQL prototype in `application/` is not the production runtime. Its former `owner` role is not authoritative for the Worker role model.
+- Full page mapping and integration notes: [ZIP_REFERENCE_AUDIT.md](./ZIP_REFERENCE_AUDIT.md) and [worker README](./worker/README.md).
 
 ## Known launch dependencies
 - `ADMIN_EMAIL` secret is configured in Cloudflare. Google OAuth Client ID and Client Secret are still missing, so Google sign-in cannot yet be tested.
@@ -60,7 +62,16 @@ Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; 
 Neon Free project allowance is limited. Use the console usage meter to watch compute-hours, database storage and public network transfer. The project currently uses a dedicated 0.25 CU compute configuration. Free plan does not provide an uptime SLA or scheduled automatic backups.
 
 ## Remaining before launch
-1. Complete the ZIP UI integration while preserving Worker routes, session security, campaign policies and payment controls.
-2. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
-3. Configure production Google OAuth and `ADMIN_EMAIL`, then exercise Member/Admin permissions.
+1. Review/merge branch `integration/zip-ui-worker-20261221`, then run the documented asset build and Worker checks before deploying.
+2. Verify JWKS, `/api/health`, session, wallet, campaign details, donation and receipt lookup against the public Worker.
+3. Configure Google OAuth Client ID/Secret and exercise Member/Admin permissions. Google sign-in cannot be verified until credentials are present.
 4. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
+
+## ZIP UI integration final verification — 21 December 2026
+- The Worker adapter now updates the original ZIP page nodes and clones the ZIP campaign-card markup. It does not replace `document.body` or inject a replacement page shell.
+- Five simulation campaign slugs are present in migration `0006_simulation_campaigns.sql`. The UI labels them as simulation and the `donate_from_wallet` routine rejects them. The original ZIP account page exposes the existing `/admin` route only when the authenticated role is `admin`.
+- Donor names and prayer cards that were hard-coded in the ZIP are hidden because no verified donor-feed endpoint is available. The receipt screen displays success only after the authenticated user's receipt is returned as `CONFIRMED`.
+- Top-up remains disabled; the static payment amount is replaced with an inactive status.
+- GitHub Actions for PR #1 at commit `c9ca2a7b768727d5a3f705fdf22ec37b94206f4b`: **30/30 integration checks passed**, asset build output **25 HTML pages / 34 build asset files**, dependency audit **0 vulnerabilities**, and Wrangler `deploy --dry-run` bundle validation passed (50.48 KiB / 13.58 KiB gzip).
+- PR #1 remains open and unmerged. This branch was not deployed; production Worker, Neon database, bindings, secrets, OAuth settings and domains were not changed by this integration work.
+- Runtime login and end-to-end transaction smoke tests remain unverified because they require the production OAuth configuration and an authorized deployment. No claim of live login or live donation success is made.
