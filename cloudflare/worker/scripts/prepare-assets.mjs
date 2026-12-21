@@ -25,7 +25,7 @@ const routes={
 };
 function rewrite(html){
  html=html.replace(/(?:\.\/)?src\/output\.css/g,'/src/output.css');
- html=html.replace(/(?:\.\/)?dist\/assets\//g,'/dist/assets/');
+ html=html.replace(/(?:\.\/|\/)?dist\/+assets\//g,'/dist/assets/');
  html=html.replace(/(?<!dist\/)assets\/images\//g,'/dist/assets/images/');
  html=html.replace(/href=(['"])(?:\.\/)?([^'"]+\.html)(\?[^'"]*)?(#[^'"]*)?\1/gi,(all,q,file,query='',hash='')=>{
    const dest=routes[file.split('/').pop()]; return dest?('href='+q+dest+query+hash+q):all;
