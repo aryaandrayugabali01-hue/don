@@ -45,7 +45,7 @@ Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; 
 - The uploaded ZIP matches the archive already committed at repository root; SHA-256: `5c5a15b0da365a17fa3d631623e50f7e38e6d3e476a1b2b3ed2407d05826c97f`.
 - The ZIP contains 25 static HTML pages and 32 image/icon assets. It does not contain application API, database, session, or production payment logic.
 - Branch `integration/zip-ui-worker-20261221` now contains the ZIP-to-Worker integration; it is staged for review and has not been deployed.
-- The asset build extracts all 25 HTML screens, 33 image/icon assets and the compiled Tailwind CSS from the root ZIP. It excludes `node_modules` and adds the Worker UI adapter.
+- The asset build extracts all 25 HTML screens, 32 image/icon assets and both distinct compiled CSS files from the root ZIP. It excludes `node_modules` and adds the Worker UI adapter.
 - Worker routing maps canonical and legacy page paths to the ZIP screens; the UI reads authentication, campaign and wallet data through same-origin Worker API routes.
 - Donation POST is protected by the existing session, CSRF token and UUID idempotency key. Donation receipt lookup is scoped to the authenticated user.
 - The historical PHP/MySQL prototype in `application/` is not the production runtime. Its former `owner` role is not authoritative for the Worker role model.
