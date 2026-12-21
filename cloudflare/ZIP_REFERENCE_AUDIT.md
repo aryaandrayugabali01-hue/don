@@ -67,12 +67,13 @@ Temuan yang diperiksa:
 
 ## 6. Pekerjaan penyelarasan tersisa
 
-- Integrasikan aset gambar/ikon dan CSS dari ZIP ke Worker, tanpa membawa `node_modules`.
-- Selaraskan beranda mobile-first, kategori, detail/cerita kampanye, alur donasi/konfirmasi, akun/profil, riwayat, FAQ, syarat, dan tentang.
-- Sambungkan setiap kontrol yang dipakai ke route/API yang benar, termasuk status loading, sukses, gagal, dan kosong.
-- Sediakan padanan layar yang sesuai untuk Google OAuth dan status pembayaran nonaktif, tanpa mengaktifkan alur yang belum tervalidasi.
-- Uji semua route, autentikasi, CSRF, isolasi akun, alur saldo, dan larangan donasi kampanye simulasi sebelum deployment.
+- [STAGED] Integrasi aset gambar/ikon, CSS kompilasi, dan 25 halaman HTML tersedia pada branch `integration/zip-ui-worker-20261221`. Build mengabaikan `node_modules`.
+- [STAGED] Route kanonis dan alias halaman ZIP dipetakan ke Worker; Google OAuth tetap menjadi autentikasi satu-satunya.
+- [STAGED] UI mengambil sesi, saldo, ledger transaksi, daftar kampanye, dan detail kampanye melalui endpoint same-origin Worker.
+- [STAGED] Donasi memakai endpoint saldo yang sudah ada dengan CSRF, UUID idempotency key, dan pemeriksaan bukti transaksi yang dibatasi ke user pemiliknya.
+- [STAGED] Layar top-up tetap nonaktif sampai kontrak Dipayuk diverifikasi; formulir password statis ZIP tidak diaktifkan.
+- [CHECKED] Syntax Worker/app/build-script, konfigurasi assets, pemetaan route, proteksi CSRF/idempotency, cakupan receipt per user, dan guard simulasi lolos pemeriksaan statis. Runtime smoke test belum dilakukan pada deployment.
 
 ## 7. Status akhir audit ini
 
-**Acuan ZIP sudah cocok dengan file di GitHub, tetapi tampilan aplikasi produksi belum sepenuhnya diselaraskan.** Audit ini memperbaiki dokumentasi sumber kebenaran dan mencatat gap implementasi. Audit ini tidak mengubah atau men-deploy Worker produksi.
+**Integrasi UI dan adapter Worker sudah disiapkan pada branch `integration/zip-ui-worker-20261221`, tetapi belum dideploy ke Worker produksi.** Pemeriksaan statis source/config lulus. Runtime smoke test dan uji Google OAuth tetap menunggu deployment dan kredensial OAuth. Guard kampanye simulasi pada database tetap menjadi sumber penegakan akhir.
