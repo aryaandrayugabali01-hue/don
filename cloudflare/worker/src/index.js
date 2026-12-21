@@ -2,6 +2,8 @@ const APP_NAME = "DonasiKita";
 const SESSION_COOKIE = "dk_session";
 const STATE_COOKIE = "dk_oauth_state";
 const VERIFIER_COOKIE = "dk_oauth_verifier";
+const DATA_API_PUBLIC_JWK = {"kty":"RSA","use":"sig","alg":"RS256","kid":"donasikita-key-1","n":"qNMf0LWZ6o9qrJgvK1tjPcS73aQIHzlQI4o6EJ5ysf_4Y0CME4ipAlJ1u_No_wbWUQBucptGNRNU6pkDGwpQAdwBH-YVp7TkGtC27aUWAwC0-P9Os5x2BotY1ri3XF-KHZljffzyKfieK46rtH6y0a2mxsiwVsaGCxI6SROVonv4gtEazb6gNErttUsAzfDiQ2jL15Zv9k1n06OcpVR3yBP1pSXo8ZNhW2Ybd9cm_qbvf-WN2DybFcUhHT94GiL-H09spTjqFbhkq__59Ip9Q4XK48wcTeIqGanoMk_LKn8OIGDjnFoQShzquNQJbiAWOQRpNWnMeO5ubR_Kgbt9vQ","e":"AQAB"};
+let dataApiSigningKeyPromise;
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -85,27 +87,193 @@ function pageError(title, message, status = 400) {
   return html(layout(title, '<section class="empty section"><strong>' + esc(title) + '</strong><p class="muted">' + esc(message) + '</p><a class="btn" href="/">Kembali ke beranda</a></section>'), status);
 }
 function requireDB(env) {
-  if (!env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) throw new HttpError(503, "Layanan database belum dikonfigurasi.");
+  if (!env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) {
+    throw new HttpError(503, "Layanan database belum dikonfigurasi.");
+  }
+}
+function encodeJwtPart(value) {
+  return b64url(new TextEncoder().encode(JSON.stringify(value)));
+}
+async function dataApiJwt(env) {
+  requireDB(env);
+  if (!dataApiSigningKeyPromise) {
+    const der = Uint8Array.from(atob(env.DATA_API_PRIVATE_KEY), c => c.charCodeAt(0));
+    dataApiSigningKeyPromise = crypto.subtle.importKey(
+      "pkcs8", der, { name:"RSASSA-PKCS1-v1_5", hash:"SHA-256" }, false, ["sign"]
+    );
+  }
+  const key = await dataApiSigningKeyPromise;
+  const now = Math.floor(Date.now() / 1000);
+  const header = encodeJwtPart({ alg:"RS256", typ:"JWT", kid:"donasikita-key-1" });
+  const payload = encodeJwtPart({
+    iss:"donasikita-worker", sub:"donasikita-worker",
+    role:"donasikita_service", iat:now, exp:now + 300
+  });
+  const unsigned = header + "." + payload;
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)
+  );
+  return unsigned + "." + b64url(new Uint8Array(signature));
+}
+async function dataApiRequest(env, path, method = "GET", payload = null, prefer = "") {
+  requireDB(env);
+  const base = env.NEON_DATA_API_URL.replace(/\\/+$/, "") + "/";
+  const target = new URL(String(path).replace(/^\\/+/, ""), base);
+  const headers = new Headers({
+    "accept":"application/json",
+    "authorization":"Bearer " + await dataApiJwt(env)
+  });
+  const options = { method, headers, redirect:"manual" };
+  if (payload !== null) {
+    headers.set("content-type","application/json");
+    options.body = JSON.stringify(payload);
+  }
+  if (prefer) headers.set("prefer", prefer);
+  const response = await fetch(target, options);
+  const raw = await response.text();
+  let data = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = { message:raw.slice(0,200) }; }
+  if (!response.ok) {
+    const message = data?.message || data?.hint || data?.details || "Layanan database gagal diproses.";
+    console.error("DonasiKita Data API", { status:response.status, code:data?.code || "UNKNOWN", message:String(message).slice(0,180) });
+    throw new HttpError(response.status, String(message).slice(0,240));
+  }
+  return data;
+}
+async function loadDatabaseSession(env, tokenHash) {
+  const q = new URLSearchParams({
+    select:"token_hash,csrf_token,user_id,expires_at",
+    token_hash:"eq." + String(tokenHash || ""),
+    expires_at:"gt." + new Date().toISOString(),
+    limit:"1"
+  });
+  const sessions = await dataApiRequest(env, "sessions?" + q.toString());
+  if (!sessions?.length) return null;
+  const session = sessions[0];
+  const uq = new URLSearchParams({
+    select:"id,email,display_name,picture_url,role,status",
+    id:"eq." + session.user_id,
+    limit:"1"
+  });
+  const users = await dataApiRequest(env, "users?" + uq.toString());
+  const user = users?.[0];
+  if (!user || user.status !== "active") return null;
+  return { ...user, token_hash:session.token_hash, csrf_token:session.csrf_token };
 }
 async function neonRequest(env, path, payload = null, method = "POST") {
-  requireDB(env);
-  const base = env.NEON_API_URL.endsWith("/") ? env.NEON_API_URL : env.NEON_API_URL + "/";
-  const target = new URL(String(path).replace(/^\\/+/, ""), base);
-  const headers = new Headers({ "accept":"application/json", "x-secret":env.NEON_INTERNAL_SECRET });
-  const options = { method, headers, redirect:"manual" };
-  if (method !== "GET") { headers.set("content-type","application/json"); options.body = JSON.stringify(payload ?? {}); }
-  const response = await fetch(target, options);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new HttpError(response.status, typeof data.error === "string" ? data.error : "Layanan database gagal diproses.");
-  return data;
+  if (method === "GET" && path === "/health") {
+    await dataApiRequest(env, "campaigns?select=id&limit=1");
+    return { ok:true, database:"neon-postgresql" };
+  }
+  if (method === "GET" && path === "/public/campaigns") {
+    const q = new URLSearchParams({
+      select:"slug,title,summary,target_amount,collected_amount,category",
+      status:"eq.ACTIVE", order:"created_at.desc", limit:"30"
+    });
+    return { campaigns:await dataApiRequest(env, "campaigns?" + q.toString()) || [] };
+  }
+  if (method === "GET" && path.startsWith("/public/campaigns/")) {
+    const slug = decodeURIComponent(path.slice("/public/campaigns/".length));
+    const q = new URLSearchParams({
+      select:"id,slug,title,summary,description,target_amount,collected_amount,category",
+      slug:"eq." + slug, status:"eq.ACTIVE", limit:"1"
+    });
+    const rows = await dataApiRequest(env, "campaigns?" + q.toString());
+    return { campaign:rows?.[0] || null };
+  }
+  if (path === "/internal/auth/google-sync") {
+    const profile = payload?.profile || {};
+    if (profile.email_verified !== true) throw new HttpError(401,"Email Google belum terverifikasi.");
+    const rows = await dataApiRequest(env,"rpc/auth_google_sync","POST",{
+      p_google_sub:String(profile.sub || ""),
+      p_email:String(profile.email || "").toLowerCase(),
+      p_display_name:String(profile.name || profile.email || ""),
+      p_picture_url:profile.picture || null,
+      p_is_owner:payload?.isOwner === true,
+      p_token_hash:String(payload?.tokenHash || ""),
+      p_csrf_token:String(payload?.csrfToken || "")
+    });
+    return { user:rows?.[0] || null };
+  }
+  if (path === "/internal/sessions/resolve") {
+    return { user:await loadDatabaseSession(env,payload?.tokenHash) };
+  }
+  if (path === "/internal/sessions/revoke") {
+    const q = new URLSearchParams({ token_hash:"eq." + String(payload?.tokenHash || "") });
+    await dataApiRequest(env,"sessions?" + q.toString(),"DELETE");
+    return { revoked:true };
+  }
+  if (path === "/internal/wallet") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user) throw new HttpError(401,"Sesi tidak valid.");
+    const walletQ = new URLSearchParams({ select:"balance",user_id:"eq."+user.id,limit:"1" });
+    const ledgerQ = new URLSearchParams({
+      select:"direction,amount,note,created_at", user_id:"eq."+user.id,
+      order:"created_at.desc", limit:"50"
+    });
+    const [wallets,transactions] = await Promise.all([
+      dataApiRequest(env,"wallets?"+walletQ.toString()),
+      dataApiRequest(env,"wallet_ledger?"+ledgerQ.toString())
+    ]);
+    return { balance:wallets?.[0]?.balance ?? 0, transactions:transactions || [] };
+  }
+  if (path === "/internal/admin/campaigns/list") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user || !["admin","owner"].includes(user.role)) throw new HttpError(user ? 403 : 401,"Akses pengelola diperlukan.");
+    const q = new URLSearchParams({ select:"title,target_amount,collected_amount,status",order:"created_at.desc",limit:"100" });
+    return { campaigns:await dataApiRequest(env,"campaigns?"+q.toString()) || [] };
+  }
+  if (path === "/internal/admin/campaigns/create") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user || !["admin","owner"].includes(user.role)) throw new HttpError(user ? 403 : 401,"Akses pengelola diperlukan.");
+    const rows = await dataApiRequest(env,"rpc/create_campaign_draft","POST",{
+      p_user_id:user.id, p_title:String(payload.title || ""),
+      p_summary:String(payload.summary || ""), p_description:String(payload.description || ""),
+      p_category:String(payload.category || "Umum"), p_target_amount:Number(payload.targetAmount)
+    });
+    return rows?.[0] || {};
+  }
+  if (path === "/internal/donations") {
+    const user = await loadDatabaseSession(env,payload?.sessionHash);
+    if (!user) throw new HttpError(401,"Sesi tidak valid.");
+    const amount = Number(payload.amount);
+    if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) throw new HttpError(400,"Nominal donasi tidak valid.");
+    try {
+      const id = await dataApiRequest(env,"rpc/donate_from_wallet","POST",{
+        p_user_id:user.id, p_campaign_slug:String(payload.slug || ""),
+        p_amount:amount, p_message:payload.message || null,
+        p_anonymous:payload.anonymous === true, p_idempotency_key:String(payload.idempotencyKey || "")
+      });
+      return { id, status:"CONFIRMED" };
+    } catch (error) {
+      const message = String(error?.message || "");
+      if (message.includes("INSUFFICIENT_BALANCE")) throw new HttpError(409,"Saldo tidak mencukupi. Silakan top up.");
+      if (message.includes("CAMPAIGN_NOT_ACTIVE")) throw new HttpError(409,"Kampanye tidak aktif.");
+      if (message.includes("INVALID_DONATION_AMOUNT")) throw new HttpError(400,"Nominal donasi tidak valid.");
+      throw error;
+    }
+  }
+  throw new HttpError(404,"Endpoint database tidak ditemukan.");
 }
 async function currentSession(request, env) {
   const raw = getCookie(request, SESSION_COOKIE);
-  if (!raw || !env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) return null;
+  if (!raw || !env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) return null;
   const tokenHash = await sha256(raw);
   const result = await neonRequest(env, "/internal/sessions/resolve", { tokenHash });
   return result.user || null;
 }
+async function requireUser(request, env) {
+  const user = await currentSession(request, env);
+  if (!user) throw new HttpError(401, "Silakan masuk menggunakan Google terlebih dahulu.");
+  return user;
+}
+async function verifyCsrf(request, user) {
+  const form = await request.clone().formData();
+  const token = String(form.get("csrf") || "");
+  if (!safeEqual(token, user.csrf_token)) throw new HttpError(419, "Token keamanan tidak valid. Muat ulang halaman.");
+}
+async function formData(request) { return await request.formData(); }
+
 async function requireUser(request, env) {
   const user = await currentSession(request, env);
   if (!user) throw new HttpError(401, "Silakan masuk menggunakan Google terlebih dahulu.");
@@ -188,7 +356,7 @@ async function donate(request, env, user) {
 async function home(request, env, user) {
   let campaigns = [];
   let dbMessage = "";
-  if (!env.NEON_API_URL || !env.NEON_INTERNAL_SECRET) dbMessage = "Database aplikasi sedang menunggu konfigurasi koneksi.";
+  if (!env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) dbMessage = "Database aplikasi sedang menunggu konfigurasi koneksi.";
   else {
     const result = await neonRequest(env, "/public/campaigns", null, "GET");
     campaigns = result.campaigns || [];
@@ -261,7 +429,7 @@ async function handlePost(request, env, path, user) {
 
 async function apiRoute(request, env, path) {
   if (path === "/api/health" && request.method === "GET") {
-    const configured = !!(env.NEON_API_URL && env.NEON_INTERNAL_SECRET);
+    const configured = !!(env.NEON_DATA_API_URL && env.DATA_API_PRIVATE_KEY);
     if (!configured) return json({ok:false,app:APP_NAME,databaseConfigured:false,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false},503);
     const health = await neonRequest(env, "/health", null, "GET");
     return json({ok:true,app:APP_NAME,databaseConfigured:true,database:health.database,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false});
@@ -275,6 +443,11 @@ async function apiRoute(request, env, path) {
 
 async function route(request,env) {
   const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"")||"/";
+  if(path==="/.well-known/jwks.json"&&request.method==="GET") {
+    return new Response(JSON.stringify({keys:[DATA_API_PUBLIC_JWK]}),{
+      headers:{...headersBase,"content-type":"application/json; charset=utf-8","cache-control":"public, max-age=300"}
+    });
+  }
   if(path.startsWith("/api/")||path==="/webhooks/dipayuk")return apiRoute(request,env,path);
   if(path==="/auth/google"&&request.method==="GET")return googleStart(request,env);
   if(path==="/auth/google/callback"&&request.method==="GET")return googleCallback(request,env);
