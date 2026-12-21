@@ -1,0 +1,30 @@
+name: Validate DonasiKita Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/worker/**"
+      - "cloudflare/wrangler.jsonc"
+      - ".github/workflows/validate-donasikita-worker.yml"
+  pull_request:
+    paths:
+      - "cloudflare/worker/**"
+      - "cloudflare/wrangler.jsonc"
+      - ".github/workflows/validate-donasikita-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Parse Worker module
+        run: node --input-type=module --check < cloudflare/worker/src/index.js
+      - name: Wrangler dry-run bundle and configuration validation
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/donasikita-worker-dist
