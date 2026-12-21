@@ -38,6 +38,8 @@ function rewrite(html){
  return html;
 }
 try{
+ await mkdir(publicDir,{recursive:true});
+ for(const entry of await readdir(publicDir,{withFileTypes:true})) if(entry.name!=='app.js') await rm(join(publicDir,entry.name),{recursive:true,force:true});
  await run('unzip',['-q',sourceZip,'-d',tmp]);
  await mkdir(join(publicDir,'dist'),{recursive:true});
  await cp(join(src,'dist','assets'),join(publicDir,'dist','assets'),{recursive:true});
