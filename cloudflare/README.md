@@ -57,6 +57,10 @@ The deployment/configuration is confirmed. Public HTTP smoke tests and full user
 
 The Worker uses its own Google OAuth code flow with state validation and PKCE. Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the `ADMIN_EMAIL` allowlist. Production Google OAuth credentials must be supplied and configured before users can sign in.
 
+## Simulation campaigns
+
+Five public demonstration campaigns are seeded by `migrations-neon/0006_simulation_campaigns.sql`. Each is marked with `is_simulation=true`, uses fictional progress figures, and displays a SIMULASI label. The public campaign detail page disables donation for these entries, and the database donation routine independently rejects every simulated campaign.
+
 ## Dipayuk
 
 Invoice creation and wallet settlement remain disabled. The exact merchant API base URL, authentication method, request/response contract, signature header/algorithm and sandbox credentials must be verified against the merchant account documentation. No provider endpoint or signature format is guessed.
