@@ -2,8 +2,90 @@ const APP_NAME = "DonasiKita";
 const SESSION_COOKIE = "dk_session";
 const STATE_COOKIE = "dk_oauth_state";
 const VERIFIER_COOKIE = "dk_oauth_verifier";
-const DATA_API_PUBLIC_JWK = {"kty":"RSA","use":"sig","alg":"RS256","kid":"donasikita-key-1","n":"qNMf0LWZ6o9qrJgvK1tjPcS73aQIHzlQI4o6EJ5ysf_4Y0CME4ipAlJ1u_No_wbWUQBucptGNRNU6pkDGwpQAdwBH-YVp7TkGtC27aUWAwC0-P9Os5x2BotY1ri3XF-KHZljffzyKfieK46rtH6y0a2mxsiwVsaGCxI6SROVonv4gtEazb6gNErttUsAzfDiQ2jL15Zv9k1n06OcpVR3yBP1pSXo8ZNhW2Ybd9cm_qbvf-WN2DybFcUhHT94GiL-H09spTjqFbhkq__59Ip9Q4XK48wcTeIqGanoMk_LKn8OIGDjnFoQShzquNQJbiAWOQRpNWnMeO5ubR_Kgbt9vQ","e":"AQAB"};
-let dataApiSigningKeyPromise;
+const JWT_KEY_STORAGE_KEY = "donasikita-rs256-key-v1";
+const JWT_KEY_ID = "donasikita-key-20261221";
+
+export class JwtSigningKeyStore {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.initialized = ctx.blockConcurrencyWhile(async () => {
+      let pair = await ctx.storage.get(JWT_KEY_STORAGE_KEY);
+      if (!pair?.privateJwk || !pair?.publicJwk) {
+        const generated = await crypto.subtle.generateKey(
+          {
+            name:"RSASSA-PKCS1-v1_5",
+            modulusLength:2048,
+            publicExponent:new Uint8Array([1,0,1]),
+            hash:"SHA-256"
+          },
+          true,
+          ["sign","verify"]
+        );
+        const privateJwk = await crypto.subtle.exportKey("jwk", generated.privateKey);
+        const publicJwk = await crypto.subtle.exportKey("jwk", generated.publicKey);
+        Object.assign(privateJwk, { kid:JWT_KEY_ID, alg:"RS256", use:"sig", key_ops:["sign"] });
+        Object.assign(publicJwk, { kid:JWT_KEY_ID, alg:"RS256", use:"sig", key_ops:["verify"] });
+        pair = { privateJwk, publicJwk, createdAt:new Date().toISOString() };
+        await ctx.storage.put(JWT_KEY_STORAGE_KEY, pair);
+      }
+      this.signingKey = await crypto.subtle.importKey(
+        "jwk",
+        pair.privateJwk,
+        { name:"RSASSA-PKCS1-v1_5", hash:"SHA-256" },
+        false,
+        ["sign"]
+      );
+      this.publicJwk = {
+        kty:"RSA",
+        use:"sig",
+        alg:"RS256",
+        kid:JWT_KEY_ID,
+        n:pair.publicJwk.n,
+        e:pair.publicJwk.e
+      };
+    });
+  }
+
+  async fetch(request) {
+    await this.initialized;
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/jwks") {
+      return Response.json(
+        { keys:[this.publicJwk] },
+        { headers:{ "cache-control":"public, max-age=300", "x-content-type-options":"nosniff" } }
+      );
+    }
+    if (request.method === "POST" && url.pathname === "/sign") {
+      const claims = await request.json().catch(() => null);
+      const now = Math.floor(Date.now() / 1000);
+      if (
+        !claims ||
+        claims.iss !== "donasikita-worker" ||
+        claims.sub !== "donasikita-worker" ||
+        claims.role !== "donasikita_service" ||
+        !Number.isSafeInteger(claims.iat) ||
+        !Number.isSafeInteger(claims.exp) ||
+        claims.exp <= now ||
+        claims.exp > now + 300 ||
+        claims.iat > now + 30
+      ) {
+        return Response.json({ error:"Invalid signing claims." }, { status:400 });
+      }
+      const header = encodeJwtPart({ alg:"RS256", typ:"JWT", kid:JWT_KEY_ID });
+      const payload = encodeJwtPart(claims);
+      const unsigned = header + "." + payload;
+      const signature = await crypto.subtle.sign(
+        "RSASSA-PKCS1-v1_5",
+        this.signingKey,
+        new TextEncoder().encode(unsigned)
+      );
+      return Response.json({ token:unsigned + "." + b64url(new Uint8Array(signature)) });
+    }
+    return new Response("Not found", { status:404 });
+  }
+}
+
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -87,33 +169,36 @@ function pageError(title, message, status = 400) {
   return html(layout(title, '<section class="empty section"><strong>' + esc(title) + '</strong><p class="muted">' + esc(message) + '</p><a class="btn" href="/">Kembali ke beranda</a></section>'), status);
 }
 function requireDB(env) {
-  if (!env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) {
+  if (!env.NEON_DATA_API_URL || !env.JWT_KEY_STORE) {
     throw new HttpError(503, "Layanan database belum dikonfigurasi.");
   }
 }
 function encodeJwtPart(value) {
   return b64url(new TextEncoder().encode(JSON.stringify(value)));
 }
+function jwtKeyStore(env) {
+  if (!env.JWT_KEY_STORE) throw new HttpError(503, "Layanan penandatangan belum dikonfigurasi.");
+  return env.JWT_KEY_STORE.get(env.JWT_KEY_STORE.idFromName("donasikita-signing"));
+}
 async function dataApiJwt(env) {
   requireDB(env);
-  if (!dataApiSigningKeyPromise) {
-    const der = Uint8Array.from(atob(env.DATA_API_PRIVATE_KEY), c => c.charCodeAt(0));
-    dataApiSigningKeyPromise = crypto.subtle.importKey(
-      "pkcs8", der, { name:"RSASSA-PKCS1-v1_5", hash:"SHA-256" }, false, ["sign"]
-    );
-  }
-  const key = await dataApiSigningKeyPromise;
   const now = Math.floor(Date.now() / 1000);
-  const header = encodeJwtPart({ alg:"RS256", typ:"JWT", kid:"donasikita-key-1" });
-  const payload = encodeJwtPart({
-    iss:"donasikita-worker", sub:"donasikita-worker",
-    role:"donasikita_service", iat:now, exp:now + 300
+  const response = await jwtKeyStore(env).fetch("https://jwt-key-store/sign", {
+    method:"POST",
+    headers:{ "content-type":"application/json" },
+    body:JSON.stringify({
+      iss:"donasikita-worker",
+      sub:"donasikita-worker",
+      role:"donasikita_service",
+      iat:now,
+      exp:now + 300
+    })
   });
-  const unsigned = header + "." + payload;
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)
-  );
-  return unsigned + "." + b64url(new Uint8Array(signature));
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.token !== "string") {
+    throw new HttpError(503, "Layanan penandatangan token gagal.");
+  }
+  return data.token;
 }
 async function dataApiRequest(env, path, method = "GET", payload = null, prefer = "") {
   requireDB(env);
@@ -257,7 +342,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
 }
 async function currentSession(request, env) {
   const raw = getCookie(request, SESSION_COOKIE);
-  if (!raw || !env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) return null;
+  if (!raw || !env.NEON_DATA_API_URL || !env.JWT_KEY_STORE) return null;
   const tokenHash = await sha256(raw);
   const result = await neonRequest(env, "/internal/sessions/resolve", { tokenHash });
   return result.user || null;
@@ -344,7 +429,7 @@ async function donate(request, env, user) {
 async function home(request, env, user) {
   let campaigns = [];
   let dbMessage = "";
-  if (!env.NEON_DATA_API_URL || !env.DATA_API_PRIVATE_KEY) dbMessage = "Database aplikasi sedang menunggu konfigurasi koneksi.";
+  if (!env.NEON_DATA_API_URL || !env.JWT_KEY_STORE) dbMessage = "Database aplikasi sedang menunggu konfigurasi koneksi.";
   else {
     const result = await neonRequest(env, "/public/campaigns", null, "GET");
     campaigns = result.campaigns || [];
@@ -417,7 +502,7 @@ async function handlePost(request, env, path, user) {
 
 async function apiRoute(request, env, path) {
   if (path === "/api/health" && request.method === "GET") {
-    const configured = !!(env.NEON_DATA_API_URL && env.DATA_API_PRIVATE_KEY);
+    const configured = !!(env.NEON_DATA_API_URL && env.JWT_KEY_STORE);
     if (!configured) return json({ok:false,app:APP_NAME,databaseConfigured:false,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false},503);
     const health = await neonRequest(env, "/health", null, "GET");
     return json({ok:true,app:APP_NAME,databaseConfigured:true,database:health.database,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false});
@@ -432,7 +517,10 @@ async function apiRoute(request, env, path) {
 async function route(request,env) {
   const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"")||"/";
   if(path==="/.well-known/jwks.json"&&request.method==="GET") {
-    return new Response(JSON.stringify({keys:[DATA_API_PUBLIC_JWK]}),{
+    if (!env.JWT_KEY_STORE) return json({error:"JWKS belum dikonfigurasi."},503);
+    const response = await jwtKeyStore(env).fetch("https://jwt-key-store/jwks");
+    return new Response(response.body, {
+      status:response.status,
       headers:{...headersBase,"content-type":"application/json; charset=utf-8","cache-control":"public, max-age=300"}
     });
   }
