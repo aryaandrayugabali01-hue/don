@@ -8,12 +8,14 @@ const worker=resolve(here,'..');
 const root=resolve(worker,'../..');
 const publicDir=join(worker,'public');
 const read=path=>readFile(path,'utf8');
-const [source,ui,sql,grants,configText]=await Promise.all([
+const [source,ui,sql,grants,roles,configText,builder]=await Promise.all([
  read(join(worker,'src/index.js')),
  read(join(publicDir,'app.js')),
  read(join(root,'cloudflare/migrations-neon/0006_simulation_campaigns.sql')),
  read(join(root,'cloudflare/migrations-neon/0002_data_api_permissions.sql')),
- read(join(root,'cloudflare/wrangler.jsonc'))
+ read(join(root,'cloudflare/migrations-neon/0005_admin_only_roles.sql')),
+ read(join(root,'cloudflare/wrangler.jsonc')),
+ read(join(worker,'scripts/prepare-assets.mjs'))
 ]);
 const config=JSON.parse(configText);
 const pages=[
@@ -28,6 +30,14 @@ const routeBlock=source.slice(source.indexOf('function staticPageForPath'),sourc
 const htmlFiles=(await readdir(publicDir)).filter(name=>name.endsWith('.html'));
 const imageFiles=await readdir(join(publicDir,'dist/assets/images'));
 const iconFiles=await readdir(join(publicDir,'dist/assets/icons'));
+const indexHtml=await read(join(publicDir,'index.html'));
+const simulationSlugs=[
+ 'simulasi-bantuan-banjir-sumatera',
+ 'simulasi-beasiswa-pendidikan-anak',
+ 'simulasi-layanan-kesehatan-desa',
+ 'simulasi-air-bersih-kekeringan',
+ 'simulasi-pemberdayaan-umkm-perempuan'
+];
 const checks={
  archiveExists:await readFile(join(root,'DonasiKita-main.zip')).then(()=>true),
  all25PagesBuilt:htmlFiles.length===25&&pages.every(p=>htmlFiles.includes(p)),
@@ -37,16 +47,23 @@ const checks={
  bothDistinctCssBuilt:!!(await read(join(publicDir,'src/output.css')))&&!!(await read(join(publicDir,'dist/assets/css/output.css'))),
  noNodeModules:!(await readdir(publicDir)).includes('node_modules'),
  workerStaticAssetsBound:config.assets?.binding==='ASSETS'&&config.assets?.run_worker_first===true,
+ originalZipMarkupRetained:indexHtml.includes('Kita Bantu Sesama di Aplikasi DonasiKita')&&indexHtml.includes('grid grid-cols-2'),
+ assetDoubleSlashNormalized:builder.includes('dist\\/+assets'),
+ adapterKeepsOriginalDocument:!ui.includes('document.body.innerHTML')&&!ui.includes('document.body.replaceChildren'),
+ adapterUsesOriginalMarkup:ui.includes('cloneNode(true)')&&ui.includes("const main = $('main')"),
  sessionEndpoint:source.includes('path === "/api/session"'),
  walletLedgerEndpoint:source.includes('path === "/api/wallet"')&&source.includes('"/internal/wallet"'),
  publicCampaignAndDetailEndpoints:source.includes('path === "/api/campaigns"')&&source.includes('path.match(/^\\/api\\/campaigns\\/([^/]+)$/)'),
  csrfAndIdempotency:source.includes('safeEqual(csrf, user.csrf_token)')&&source.includes('idempotency-key'),
  donationReceiptIsUserScoped:source.includes('user_id:"eq." + user.id'),
  databaseRejectsSimulation:sql.includes("IF c.is_simulation THEN RAISE EXCEPTION 'SIMULATION_CAMPAIGN'; END IF;"),
- uiBlocksSimulation:ui.includes('c.is_simulation===true')&&ui.includes('SIMULASI · DATA CONTOH'),
+ allFiveSimulationSeeds:simulationSlugs.every(slug=>sql.includes(slug)),
+ uiBlocksSimulation:ui.includes('is_simulation === true')&&ui.includes('SIMULASI · DATA CONTOH')&&ui.includes('Kampanye simulasi tidak dapat menerima donasi'),
  databaseAllowsReceiptRead:grants.includes('GRANT SELECT, INSERT, UPDATE ON TABLE public.donations TO donasikita_service;'),
- topupStillDisabled:ui.includes('Top up belum tersedia')&&source.includes('Webhook Dipayuk belum diaktifkan'),
- receiptIsVerified:ui.includes("api('/api/donations/'+encodeURIComponent(id))")
+ topupStillDisabled:ui.includes('Top-up Dipayuk belum aktif')&&source.includes('Webhook Dipayuk belum diaktifkan'),
+ receiptIsVerified:ui.includes("api('/api/donations/' + encodeURIComponent(id))"),
+ onlyMemberAndAdminRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!ui.toLowerCase().includes('owner'),
+ googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback')
 };
 for(const [name,ok] of Object.entries(checks))assert.equal(ok,true,'Integration check failed: '+name);
 console.log('DonasiKita integration checks passed: '+Object.keys(checks).length+'/'+Object.keys(checks).length);
