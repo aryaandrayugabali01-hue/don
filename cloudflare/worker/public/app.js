@@ -317,24 +317,32 @@
     }
 
     const user = auth.user;
-    if (!edit) {
-      const heading = $('h1', main);
-      setText(heading, user.display_name || 'Akun Donatur');
-      const firstPanel = $('main > div', main);
-      if (firstPanel) {
-        const email = element('p', 'text-sm text-gray-700 mt-2', user.email || '');
-        const role = element('p', 'text-xs font-semibold text-gray-600 mt-2', user.role === 'admin' ? 'ADMIN' : 'DONATUR');
-        firstPanel.append(email, role);
-      }
-    } else {
+    const profileView = path === '/profil' || path === '/profile.html';
+
+    if (profileView) {
       const headings = $$('h2', main);
       for (let index = 0; index < headings.length - 1; index++) {
         const label = headings[index].textContent.trim().toLowerCase();
         if (label === 'nama lengkap') setText(headings[index + 1], user.display_name || 'Donatur');
         if (label === 'email') setText(headings[index + 1], user.email || '');
       }
+    } else if (!edit) {
+      setText($('h1', main), user.display_name || 'Akun Donatur');
+      const firstPanel = $('main > div', main);
+      if (firstPanel) {
+        firstPanel.append(
+          element('p', 'text-sm text-gray-700 mt-2', user.email || ''),
+          element('p', 'text-xs font-semibold text-gray-600 mt-2', user.role === 'admin' ? 'ADMIN' : 'DONATUR')
+        );
+      }
+    }
+
+    if (edit) {
+      const textInputs = $$('input[type="text"],input[type="email"]', main);
+      if (textInputs[0]) textInputs[0].value = user.display_name || '';
+      if (textInputs[1]) textInputs[1].value = user.email || '';
       $$('input[type="text"],input[type="email"],textarea', main).forEach(control => {
-        if (control.type !== 'file') control.readOnly = true;
+        control.readOnly = true;
       });
       const upload = $('input[type="file"]', main);
       if (upload) upload.disabled = true;
@@ -342,7 +350,7 @@
     }
 
     const editLink = $$('a', main).find(link => /Edit Profile/i.test(link.textContent));
-    if (editLink) editLink.href = '/profil';
+    if (editLink) editLink.href = profileView ? '/profil/edit' : '/profil';
 
     const passwordLink = $$('a', main).find(link => /Ubah Kata Sandi/i.test(link.textContent));
     if (passwordLink) {
@@ -687,8 +695,8 @@
     if (path === '/profil' || path === '/profile.html') return accountPage(main, false);
     if (path === '/profil/edit' || path === '/edit_profile.html') return accountPage(main, true);
     if (path === '/pembayaran' || path === '/pembayaran.html' || path === '/topup' ||
-      path === '/pembayaran/berhasil' || path === '/pembayaran_berhasil.html') return topupPage(main);
-    if (path === '/donasi/berhasil') return receiptPage(main);
+) return topupPage(main);
+    if (path === '/donasi/berhasil' || path === '/pembayaran/berhasil' || path === '/pembayaran_berhasil.html') return receiptPage(main);
     if (path === '/lupa-katasandi' || path === '/lupa_katasandi.html' ||
       path === '/ubah-katasandi' || path === '/ubah_katasandi.html' ||
       path === '/ubah_katasandi2.html') return googleOnlyInfo(main);
