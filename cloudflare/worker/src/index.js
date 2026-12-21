@@ -107,7 +107,7 @@ const css = [
 ".wrap{max-width:1120px;margin:auto;padding:0 22px}.nav{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{font:800 21px Manrope,sans-serif;color:var(--g2);display:flex;align-items:center;gap:10px}.mark{display:grid;place-items:center;background:var(--g);color:white;width:36px;height:36px;border-radius:12px}.links{display:flex;align-items:center;gap:18px;font-size:13px;color:#63715e}.pill{background:white;border:1px solid var(--line);padding:9px 15px;border-radius:99px;color:var(--g2);font-weight:700;cursor:pointer}",
 ".hero{border-radius:28px;background:linear-gradient(120deg,#376a27,#60943e);color:white;padding:57px 6%;display:flex;justify-content:space-between;align-items:center;gap:20px;overflow:hidden;margin-top:18px}.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#8dbb68}.hero h1{font:800 clamp(36px,5vw,56px)/1.12 Manrope,sans-serif;letter-spacing:-2px;margin:13px 0}.hero h1 span{color:#d8efb8}.hero p{max-width:500px;color:#e5efdf}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.art{width:230px;height:210px;border-radius:50%;background:#d8ecb5;display:grid;place-items:center;color:#477d31;font-size:80px;flex:none;box-shadow:0 0 0 20px #ffffff12,0 0 0 42px #ffffff0a}",
 ".btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:99px;padding:12px 19px;background:var(--g);color:white;font-weight:800;cursor:pointer}.btn.light{background:white;color:var(--g2)}.btn:disabled{opacity:.5;cursor:not-allowed}",
-".section{padding:48px 0}.section h2,.page-title{font:800 28px Manrope,sans-serif;margin:7px 0}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card,.panel{background:white;border:1px solid var(--line);border-radius:19px;overflow:hidden}.card-body{padding:18px}.cover{height:160px;background:linear-gradient(135deg,#e9f3df,#cfe5bb);display:grid;place-items:center;color:var(--g);font:800 24px Manrope,sans-serif}.label{font-size:9px;color:var(--g);font-weight:800;letter-spacing:1.2px}.card h3{font:800 16px Manrope,sans-serif;margin:7px 0}.progress{height:7px;background:#edf2e9;border-radius:20px;overflow:hidden;margin:12px 0}.progress span{display:block;height:100%;background:#79ae50}.stats{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:14px}.empty{background:white;border:1px dashed #dbe6d2;text-align:center;padding:36px 20px;border-radius:20px}.empty strong{font:800 18px Manrope}",
+".section{padding:48px 0}.section h2,.page-title{font:800 28px Manrope,sans-serif;margin:7px 0}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card,.panel{background:white;border:1px solid var(--line);border-radius:19px;overflow:hidden}.card-body{padding:18px}.cover{height:160px;background:linear-gradient(135deg,#e9f3df,#cfe5bb);display:grid;place-items:center;color:var(--g);font:800 24px Manrope,sans-serif}.label{font-size:9px;color:var(--g);font-weight:800;letter-spacing:1.2px}.simulation-tag{display:inline-flex;align-items:center;background:#fff0cd;color:#805900;border:1px solid #f0d48f;border-radius:99px;padding:5px 9px;font-size:9px;font-weight:800;letter-spacing:1px;margin:0 7px 7px 0}.simulation-notice{border:1px solid #f0d48f;background:#fff9e9;color:#765300}.card h3{font:800 16px Manrope,sans-serif;margin:7px 0}.progress{height:7px;background:#edf2e9;border-radius:20px;overflow:hidden;margin:12px 0}.progress span{display:block;height:100%;background:#79ae50}.stats{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:14px}.empty{background:white;border:1px dashed #dbe6d2;text-align:center;padding:36px 20px;border-radius:20px}.empty strong{font:800 18px Manrope}",
 ".panel{padding:24px}.panel h2{font:800 19px Manrope;margin:0 0 15px}.campaign-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}.campaign-meta{min-width:0}.row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.inline-form{display:flex;gap:6px;align-items:center}.inline-form input{width:150px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11px}.row-actions .pill{font-size:11px;padding:7px 10px}.balance{background:linear-gradient(115deg,#376a27,#60943e);color:white;border-radius:22px;padding:27px;display:flex;justify-content:space-between;align-items:center;gap:15px}.balance small{color:#d7e9c9;letter-spacing:1.2px;font-weight:800}.balance strong{display:block;font:800 32px Manrope;margin-top:5px}.form{display:grid;gap:12px}.form label{font-size:12px;font-weight:700}.form input:not([type=checkbox]),.form textarea,.form select{width:100%;border:1px solid #dce7d5;background:#fcfdfb;padding:12px;border-radius:11px;margin-top:5px;outline:none}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}.positive{color:var(--g);font-weight:800}.negative{color:#a33d3d;font-weight:800}.notice{padding:15px 17px;background:#fff7df;color:#785b16;border-radius:13px;font-size:13px}.auth{max-width:440px;margin:55px auto;padding:32px;text-align:center}.auth h1{font:800 27px Manrope}.footer{padding:25px 0;margin-top:50px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.error{padding:13px 16px;background:#fff0f0;color:#933;border-radius:12px;margin:16px 0;font-size:13px}",
 "@media(max-width:760px){.hero{padding:35px 25px}.art{display:none}.grid{grid-template-columns:1fr 1fr}.nav{height:65px}.links{gap:8px;font-size:11px}.wrap{padding:0 16px}.section{padding:34px 0}.balance{flex-direction:column;align-items:flex-start}.balance .btn{width:100%}}@media(max-width:430px){.grid{grid-template-columns:1fr}.hero h1{font-size:37px}.links .optional{display:none}}"
 ].join("");
@@ -252,7 +252,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
   }
   if (method === "GET" && path === "/public/campaigns") {
     const q = new URLSearchParams({
-      select:"slug,title,summary,target_amount,collected_amount,category",
+      select:"slug,title,summary,target_amount,collected_amount,category,is_simulation",
       status:"eq.ACTIVE", order:"created_at.desc", limit:"30"
     });
     return { campaigns:await dataApiRequest(env, "campaigns?" + q.toString()) || [] };
@@ -260,7 +260,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
   if (method === "GET" && path.startsWith("/public/campaigns/")) {
     const slug = decodeURIComponent(path.slice("/public/campaigns/".length));
     const q = new URLSearchParams({
-      select:"id,slug,title,summary,description,target_amount,collected_amount,category",
+      select:"id,slug,title,summary,description,target_amount,collected_amount,category,is_simulation",
       slug:"eq." + slug, status:"eq.ACTIVE", limit:"1"
     });
     const rows = await dataApiRequest(env, "campaigns?" + q.toString());
@@ -305,7 +305,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
   if (path === "/internal/admin/campaigns/list") {
     const user = await loadDatabaseSession(env,payload?.sessionHash);
     if (!user || user.role !== "admin") throw new HttpError(user ? 403 : 401,"Akses pengelola diperlukan.");
-    const q = new URLSearchParams({ select:"id,slug,title,summary,target_amount,collected_amount,status,rejection_reason",order:"created_at.desc",limit:"100" });
+    const q = new URLSearchParams({ select:"id,slug,title,summary,target_amount,collected_amount,status,rejection_reason,is_simulation",order:"created_at.desc",limit:"100" });
     return { campaigns:await dataApiRequest(env,"campaigns?"+q.toString()) || [] };
   }
   if (path === "/internal/admin/campaigns/create") {
@@ -358,6 +358,7 @@ async function neonRequest(env, path, payload = null, method = "POST") {
       const message = String(error?.message || "");
       if (message.includes("INSUFFICIENT_BALANCE")) throw new HttpError(409,"Saldo tidak mencukupi. Silakan top up.");
       if (message.includes("CAMPAIGN_NOT_ACTIVE")) throw new HttpError(409,"Kampanye tidak aktif.");
+      if (message.includes("SIMULATION_CAMPAIGN")) throw new HttpError(409,"Kampanye simulasi tidak menerima donasi.");
       if (message.includes("INVALID_DONATION_AMOUNT")) throw new HttpError(400,"Nominal donasi tidak valid.");
       throw error;
     }
@@ -460,7 +461,7 @@ async function home(request, env, user) {
   }
   const cards = campaigns.length ? '<div class="grid">' + campaigns.map(c => {
     const pct = c.target_amount > 0 ? Math.min(100,Math.round(c.collected_amount/c.target_amount*100)) : 0;
-    return '<article class="card"><div class="cover">DonasiKita</div><div class="card-body"><span class="label">'+esc(c.category)+'</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.summary)+'</p><div class="progress"><span style="width:'+pct+'%"></span></div><div class="stats"><strong>'+money(c.collected_amount)+'</strong><span>Target '+money(c.target_amount)+'</span></div><a class="btn" href="/campaign/'+encodeURIComponent(c.slug)+'">Lihat kampanye</a></div></article>';
+    return '<article class="card"><div class="cover">DonasiKita</div><div class="card-body">'+(c.is_simulation?'<span class="simulation-tag">SIMULASI</span>':'')+'<span class="label">'+esc(c.category)+'</span><h3>'+esc(c.title)+'</h3><p class="muted">'+esc(c.summary)+'</p><div class="progress"><span style="width:'+pct+'%"></span></div><div class="stats"><strong>'+money(c.collected_amount)+'</strong><span>Target '+money(c.target_amount)+'</span></div><a class="btn" href="/campaign/'+encodeURIComponent(c.slug)+'">Lihat kampanye</a></div></article>';
   }).join("") + "</div>" : '<div class="empty"><strong>Belum ada kampanye aktif</strong><p class="muted">Kampanye akan tampil setelah diverifikasi pengelola.</p></div>';
   const content = '<section class="hero"><div><span class="eyebrow">KEBAIKAN DIMULAI DARI KITA</span><h1>Ulurkan bantuan.<br><span>Hadirkan harapan.</span></h1><p>Temukan kampanye terpercaya dan salurkan bantuan dengan proses yang jelas, mudah, dan tercatat.</p><div class="actions"><a class="btn light" href="#kampanye">Jelajahi kampanye</a><a href="/login">Mulai berdonasi ↗</a></div></div><div class="art">♥</div></section><section class="section" id="kampanye"><span class="eyebrow">PILIH KEPEDULIANMU</span><h2>Kampanye pilihan</h2>' + (dbMessage ? '<div class="notice">'+esc(dbMessage)+'</div>' : '') + cards + '</section>';
   return html(layout("Bantu Sesama",content,user));
@@ -495,7 +496,7 @@ async function adminPage(env,user) {
       actions.push(actionForm(c,"close","Tutup"));
     }
     const rejection=c.rejection_reason?'<div class="muted">Alasan: '+esc(c.rejection_reason)+'</div>':'';
-    return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong><div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+'</div></div>';
+    return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong>'+(c.is_simulation?' <span class="simulation-tag">SIMULASI</span>':'')+'<div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+'</div></div>';
   }).join("");
   const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
   return html(layout("Panel Admin",content,user));
@@ -505,11 +506,13 @@ async function campaignPage(env, request, user, slug) {
   const result = await neonRequest(env, "/public/campaigns/" + encodeURIComponent(slug), null, "GET");
   const c = result.campaign;
   if (!c) return pageError("Kampanye tidak tersedia","Kampanye belum aktif atau sudah ditutup.",404);
-  const donateForm = user
-    ? '<form class="form" method="post" action="/donate"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_slug" value="'+esc(c.slug)+'"><label>Nominal donasi (Rp)<input name="amount" type="number" min="1000" max="100000000" step="1000" required></label><label>Pesan atau doa (opsional)<textarea name="message" rows="3" maxlength="1000"></textarea></label><label><input type="checkbox" name="anonymous" value="1"> Tampilkan sebagai anonim</label><button class="btn" type="submit">Donasi menggunakan saldo</button></form>'
-    : '<a class="btn" href="/login">Masuk untuk berdonasi</a>';
+  const donateForm = c.is_simulation
+    ? '<div class="notice simulation-notice">Kampanye ini hanya untuk simulasi penilaian. Donasi dinonaktifkan.</div>'
+    : user
+      ? '<form class="form" method="post" action="/donate"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_slug" value="'+esc(c.slug)+'"><label>Nominal donasi (Rp)<input name="amount" type="number" min="1000" max="100000000" step="1000" required></label><label>Pesan atau doa (opsional)<textarea name="message" rows="3" maxlength="1000"></textarea></label><label><input type="checkbox" name="anonymous" value="1"> Tampilkan sebagai anonim</label><button class="btn" type="submit">Donasi menggunakan saldo</button></form>'
+      : '<a class="btn" href="/login">Masuk untuk berdonasi</a>';
   const pct = Math.min(100,Math.round(c.collected_amount/c.target_amount*100));
-  const content = '<section class="section"><span class="eyebrow">'+esc(c.category)+'</span><h2>'+esc(c.title)+'</h2><p class="muted">'+esc(c.summary)+'</p><div class="panel"><div class="cover">DonasiKita</div><div class="section"><strong>'+money(c.collected_amount)+'</strong><p class="muted">terkumpul dari target '+money(c.target_amount)+'</p><div class="progress"><span style="width:'+pct+'%"></span></div><p>'+esc(c.description).replace(/\n/g,"<br>")+'</p>'+donateForm+'</div></div></section>';
+  const content = '<section class="section">'+(c.is_simulation?'<span class="simulation-tag">SIMULASI · DATA CONTOH</span>':'')+'<span class="eyebrow">'+esc(c.category)+'</span><h2>'+esc(c.title)+'</h2><p class="muted">'+esc(c.summary)+'</p><div class="panel"><div class="cover">DonasiKita</div><div class="section"><strong>'+money(c.collected_amount)+'</strong><p class="muted">terkumpul dari target '+money(c.target_amount)+'</p><div class="progress"><span style="width:'+pct+'%"></span></div><p>'+esc(c.description).replace(/\n/g,"<br>")+'</p>'+donateForm+'</div></div></section>';
   return html(layout(c.title,content,user));
 }
 
