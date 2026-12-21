@@ -18,8 +18,9 @@ Updated: 2026-12-21
 - The Worker has been ported from the unavailable D1 binding to Neon Data API requests.
 - Cloudflare Durable Object class `JwtSigningKeyStore` was deployed with SQLite storage migration tag `v1`.
 - The Durable Object creates and stores its RS256 signing pair internally; the Worker signs short-lived service JWTs without embedding a private key in source code or a plain-text variable.
-- Cloudflare settings confirm `JWT_KEY_STORE` and `NEON_DATA_API_URL` bindings.
-- Latest Admin-only Worker version `79b402b1-bb30-49f3-b3f6-2e7f445d39d0` is deployed at 100% traffic.
+- Current Cloudflare settings confirm `JWT_KEY_STORE` and `NEON_DATA_API_URL` bindings and the `ADMIN_EMAIL` secret binding.
+- **Current live Worker version:** `b98bf659-f868-4165-8982-7f854ed7eb95` (version 8).
+- **Current deployment:** `82b2b364-ce91-4402-8951-8a51e03b5f85`; 100% traffic points to the current version.
 - JWT role: `donasikita_service`; Neon Data API role claim path: `$.role`.
 - Runtime HTTP smoke test against JWKS and `/api/health` is still pending external endpoint verification. Deployment/configuration success is confirmed; end-to-end request success is not yet claimed.
 
@@ -40,8 +41,13 @@ Database routines present:
 
 Postgres schema source: `cloudflare/migrations-neon/0001_initial_postgres.sql`; Admin-only role migration: `cloudflare/migrations-neon/0005_admin_only_roles.sql`; simulation data and protection: `cloudflare/migrations-neon/0006_simulation_campaigns.sql`.
 
-## Full implementation roadmap
-See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan and acceptance criteria.
+## UI reference reconciliation
+- The uploaded ZIP matches the archive already committed at repository root; SHA-256: `5c5a15b0da365a17fa3d631623e50f7e38e6d3e476a1b2b3ed2407d05826c97f`.
+- The ZIP contains 25 static HTML pages and 32 image/icon assets. It does not contain application API, database, session, or production payment logic.
+- The live Worker currently serves its own inline HTML/CSS templates. Its home, campaign detail, login, wallet and Admin views are partial functional counterparts, not a full integration of every ZIP screen.
+- Category, profile, story, donation confirmation, payment status, FAQ, terms and About routes remain to be integrated.
+- Full details and route mapping: [ZIP_REFERENCE_AUDIT.md](./ZIP_REFERENCE_AUDIT.md).
+- The historical PHP/MySQL prototype in `application/` is not the production runtime. Its former `owner` role is not authoritative for the Worker role model.
 
 ## Known launch dependencies
 - `ADMIN_EMAIL` secret is configured in Cloudflare. Google OAuth Client ID and Client Secret are still missing, so Google sign-in cannot yet be tested.
@@ -54,6 +60,7 @@ See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan and accepta
 Neon Free project allowance is limited. Use the console usage meter to watch compute-hours, database storage and public network transfer. The project currently uses a dedicated 0.25 CU compute configuration. Free plan does not provide an uptime SLA or scheduled automatic backups.
 
 ## Remaining before launch
-1. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
-2. Configure production Google OAuth and `ADMIN_EMAIL`, then exercise Member/Admin login and permissions.
-3. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
+1. Complete the ZIP UI integration while preserving Worker routes, session security, campaign policies and payment controls.
+2. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
+3. Configure production Google OAuth and `ADMIN_EMAIL`, then exercise Member/Admin permissions.
+4. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
