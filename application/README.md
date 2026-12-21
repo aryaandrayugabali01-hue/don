@@ -1,52 +1,20 @@
-# DonasiKita Application Foundation
+# DonasiKita Application Foundation (Legacy Prototype)
 
-PHP native + PDO MySQL foundation for the DonasiKita project. This folder is separate from the original ZIP reference archive in the repository root.
+> **Status: LEGACY / NOT DEPLOYED.** This folder is an earlier PHP native + PDO MySQL experiment. It is not the active DonasiKita runtime and must not be used as the production deployment target.
 
-## Included
-- Mobile-first public campaign landing page.
-- Google OpenID Connect authorization-code flow with state, PKCE, server-side token exchange, and verified Google UserInfo.
-- Session hardening and CSRF validation for POST forms.
-- User, wallet, campaign, payment order, donation, wallet transaction, and webhook-event schema.
-- Wallet balance reads and transactional wallet donations with row locks and idempotency keys.
-- Admin/owner-protected draft campaign creation.
-- Dipayuk adapter boundary that fails closed until the merchant API contract is verified.
+The active application is the Cloudflare Worker in `cloudflare/worker/`, connected to Neon PostgreSQL. The approved role model for the active application is only `member` and `admin`; this historical prototype still contains an older `owner` role and MySQL schema, so its role, database, and payment code are not authoritative.
 
-## Not production-enabled
-Dipayuk invoice creation and webhook verification are not yet implemented. The exact merchant API URL, request/response schema, authorization method, signature algorithm/header, retry semantics, and credentials have not been verified for the merchant account. No endpoint or signature format is guessed.
+The original UI reference remains `DonasiKita-main.zip` at the repository root. The reconciliation audit is available at [cloudflare/ZIP_REFERENCE_AUDIT.md](../cloudflare/ZIP_REFERENCE_AUDIT.md).
 
-Direct QRIS donations, top-up settlement from real provider events, bank payout/disbursement, campaign approval workflow, evidence/KYC, admin management, and automated reconciliation remain to be built. Production deployment and real-money testing have not been performed.
+## Historical contents
 
-## Requirements
-- PHP 8.1+ with pdo_mysql, curl, json, openssl.
-- MySQL 8.0+ or MariaDB with InnoDB and JSON support.
-- HTTPS for production OAuth callback and session cookies.
+- PHP native + PDO MySQL foundation.
+- Earlier Google OAuth and session experiments.
+- Earlier MySQL user, wallet, campaign, payment, donation, and webhook schema.
+- Earlier wallet and Dipayuk adapter experiments.
 
-## Local setup
-1. Copy .env.example to .env and configure DB values, APP_URL, and Google OAuth client settings.
-2. Create a database in cPanel/MySQL, then import database/schema.sql into that selected database.
-3. Set the web document root to application/public.
-4. Configure the Google OAuth web client with the exact callback URL from GOOGLE_REDIRECT_URI.
-5. Run locally with PHP built-in server from this directory: php -S 127.0.0.1:8000 -t public public/index.php.
+## Compatibility warning
 
-## First owner account
-Sign in once with the Google account that should own the application, then assign the owner role directly in the database using an explicitly verified email:
-UPDATE users SET role = 'owner' WHERE email = 'verified-owner@example.com';
+Do not copy the MySQL schema, `owner` role, or PHP route handlers into the active Cloudflare + Neon implementation. They belong to this archived prototype only.
 
-Never store passwords, OAuth secrets, or gateway credentials in Git.
-
-## Balance model
-Wallet amounts are stored as integer rupiah values. The service layer contains a guarded top-up settlement operation and donations from an existing wallet balance. Cash withdrawal, peer-to-peer transfer, and wallet redemption are not implemented. Review applicable Indonesian payment and fundraising requirements before accepting or holding real user funds.
-
-## Payment gateway activation gate
-The Dipayuk adapter is disabled by default. Before implementation, obtain from the merchant dashboard/support:
-- Exact base URL for sandbox and production.
-- Invoice creation endpoint and required JSON fields.
-- Authentication headers and request-signature calculation.
-- A sample successful invoice response (QR payload/checkout URL and expiry fields).
-- Webhook URL, raw-body signature rules, event ID, payment status, amount, currency, and transaction reference fields.
-- Status-query endpoint and retry/timeout rules.
-
-Only after this mapping is implemented and sandbox tests pass should DIPAYUK_PROTOCOL_CONFIRMED=yes and DIPAYUK_ENABLED=true be considered. The current adapter deliberately fails closed and does not send provider requests.
-
-## Deployment
-This is PHP source for a PHP-capable host such as cPanel/shared hosting. Static-only hosting such as GitHub Pages cannot execute PHP. Keep source outside the public document root where possible and point the domain document root to application/public.
+Dipayuk was not enabled in this prototype or in the active Worker. The active payment launch gate is documented in [cloudflare/README.md](../cloudflare/README.md).
