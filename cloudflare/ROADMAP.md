@@ -15,12 +15,13 @@ Production preview: https://donasikita.premiumdigital-id.workers.dev
 - Fungsi database sensitif dibatasi ke role backend `donasikita_service`; akses eksekusi dari role anonim dan authenticated dicabut.
 - UI halaman publik, login placeholder, wallet, halaman kampanye, panel Admin sudah menjadi dasar Worker.
 - Pembuatan draft kampanye, alur review/approve/reject/pause/resume/close, dan audit log telah diimplementasikan.
+- Lima kampanye simulasi aktif telah ditambahkan untuk evaluasi publik; penanda SIMULASI tampil di UI dan donasi ditolak oleh database.
 
 ### Belum dibuktikan / belum selesai
 - HTTP end-to-end `/api/health`, `/api/campaigns`, login dan sesi pada versi terbaru belum seluruhnya diuji.
 - Login Google belum aktif karena Google OAuth client ID/secret dan Admin email belum dipasang.
 - Top-up QRIS dan webhook Dipayuk sengaja nonaktif; kontrak API merchant belum diverifikasi.
-- Belum ada kampanye awal yang dipublikasikan.
+- Kampanye produksi yang telah diverifikasi belum dipublikasikan; lima kampanye simulasi tersedia hanya untuk penilaian.
 - Modul laporan keuangan Admin, audit aktivitas terperinci, upload bukti/dokumen, notifikasi, rekonsiliasi dan prosedur pengembalian dana belum selesai.
 - Domain custom masih ditunda sampai final.
 
@@ -52,6 +53,8 @@ Acceptance: Member/Admin masuk ke role yang benar dan tidak dapat menaikkan role
 Acceptance: Member dapat menelusuri kampanye, berdonasi dari saldo yang tersedia, melihat saldo dan bukti pencatatan.
 
 ### A4. Kampanye dan moderasi
+
+Lima kampanye simulasi telah ditambahkan dan dapat ditinjau pada halaman publik. Kampanye tersebut memakai angka fiktif dan tidak menerima donasi.
 1. Lengkapi field kampanye, kategori, target, periode, gambar sampul dan galeri.
 2. Lengkapi draft → review → approve/reject → pause/resume/close.
 3. Lengkapi hak pembuat, reviewer, dan jejak siapa mengubah status serta alasannya.
@@ -127,7 +130,7 @@ Acceptance: tersedia prosedur respons operasional dan pemulihan yang dapat dijal
 
 ### C3. Production credentials dan domain
 1. Konfigurasikan Google OAuth production Client ID/Secret dan Admin email yang disetujui.
-2. Konfigurasikan Dipayuk production credentials setelah sandbox lulus.
+2. Konfigurasikan Dipayuk production credentials setelah sandbox lulus. Kampanye simulasi harus tetap dikunci dari seluruh alur transaksi.
 3. Lakukan UAT Member/Admin dan uji satu siklus pembayaran terkontrol.
 4. Hubungkan custom domain, DNS, SSL dan update redirect URI Google.
 5. Jalankan final smoke test pada domain custom dan aktifkan penerimaan dana hanya setelah seluruh gate lulus.
