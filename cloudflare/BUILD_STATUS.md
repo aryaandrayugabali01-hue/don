@@ -38,6 +38,9 @@ Database routines present:
 
 Postgres migration source: `cloudflare/migrations-neon/0001_initial_postgres.sql`.
 
+## Full implementation roadmap
+See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan, acceptance criteria and owner-provided dependencies.
+
 ## Known launch dependencies
 - Google OAuth client ID, client secret and the approved Owner email are not yet configured as Worker bindings/secrets. Google login remains disabled until the account owner supplies and configures these values.
 - Dipayuk invoice creation and webhook settlement remain disabled until the merchant API base URL, authentication method, request/response contract, signature algorithm/header and sandbox credentials are verified.
