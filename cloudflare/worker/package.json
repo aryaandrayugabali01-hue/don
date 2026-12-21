@@ -1,0 +1,13 @@
+{
+  "name": "donasikita-cloudflare-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:assets": "node scripts/prepare-assets.mjs",
+    "check": "node --check src/index.js && node --check public/app.js && node --check scripts/prepare-assets.mjs",
+    "deploy": "npm run build:assets && npx wrangler deploy --config ../wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
