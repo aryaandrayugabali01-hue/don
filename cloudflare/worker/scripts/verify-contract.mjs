@@ -56,6 +56,8 @@ const checks={
  campaignCardsCloneZipMarkup:ui.includes('campaignCardSource(main)')&&ui.includes('cloneNode(true)'),
  donorPlaceholdersNotPresentedAsReal:ui.includes('hideUnverifiedDonorSections')&&ui.includes('tidak ditampilkan sebagai transaksi nyata'),
  oauthButtonsOnlyStartGoogleFlow:ui.includes('primaryButton')&&ui.includes('oauthConfigured'),
+ adminPanelLinkedForAdminRole:ui.includes("if (user.role === 'admin')")&&ui.includes("adminLink.href = '/admin'")&&!ui.toLowerCase().includes('owner'),
+
 
  sessionEndpoint:source.includes('path === "/api/session"'),
  walletLedgerEndpoint:source.includes('path === "/api/wallet"')&&source.includes('"/internal/wallet"'),
