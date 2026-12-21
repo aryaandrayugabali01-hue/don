@@ -37,7 +37,7 @@ Database routines:
 - `donate_from_wallet`: locks the campaign and wallet, validates funds, writes donation/ledger, and accounts for campaign collection in one transaction.
 - `settle_topup`: checks payment status, exact amount/currency and provider-event idempotency before crediting the wallet.
 - `auth_google_sync`: provisions a verified Google user, zero-balance wallet and server session.
-- `create_campaign_draft`: validates Admin/Owner role, creates the draft and logs the action.
+- `create_campaign_draft`: validates Admin role, creates the draft and logs the action.
 
 ## Integration status
 
@@ -47,7 +47,7 @@ The deployment/configuration is confirmed. Public HTTP smoke tests and full user
 
 ## Google OAuth
 
-The Worker uses its own Google OAuth code flow with state validation and PKCE. The Google client ID, client secret and approved Owner email are not yet configured in Worker bindings. Production Google OAuth credentials must be supplied and configured before users can sign in.
+The Worker uses its own Google OAuth code flow with state validation and PKCE. Google OAuth requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the `ADMIN_EMAIL` allowlist. Production Google OAuth credentials must be supplied and configured before users can sign in.
 
 ## Dipayuk
 
@@ -56,7 +56,7 @@ Invoice creation and wallet settlement remain disabled. The exact merchant API b
 ## Launch sequence
 
 1. Verify public JWKS and Worker health, then test the database-backed session, wallet and campaign routes.
-2. Configure production Google OAuth and the approved Owner email; test member/Admin/Owner permissions.
+2. Configure Google OAuth and `ADMIN_EMAIL`; test Member/Admin permissions.
 3. Verify Dipayuk in sandbox, complete reconciliation and backup controls, then add the custom domain last.
 
 Never accept real funds until payment reconciliation, fraud controls, wallet accounting, refunds, backups and production checks are complete.
