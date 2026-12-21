@@ -167,22 +167,39 @@ CREATE OR REPLACE FUNCTION donate_from_wallet(
  p_user_id uuid, p_campaign_slug text, p_amount bigint, p_message text DEFAULT NULL,
  p_anonymous boolean DEFAULT false, p_idempotency_key text DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql AS $$
-DECLARE c campaigns%ROWTYPE; w wallets%ROWTYPE; new_donation_id uuid;
+DECLARE
+ c campaigns%ROWTYPE;
+ w wallets%ROWTYPE;
+ existing_id uuid;
+ existing_user_id uuid;
+ new_donation_id uuid;
 BEGIN
- IF p_amount < 1000 OR p_amount > 100000000 THEN RAISE EXCEPTION 'INVALID_DONATION_AMOUNT'; END IF;
- IF p_idempotency_key IS NULL OR length(p_idempotency_key) < 12 THEN RAISE EXCEPTION 'INVALID_IDEMPOTENCY_KEY'; END IF;
+ IF p_amount IS NULL OR p_amount < 1000 OR p_amount > 100000000 THEN
+   RAISE EXCEPTION 'INVALID_DONATION_AMOUNT';
+ END IF;
+ IF p_idempotency_key IS NULL OR length(p_idempotency_key) < 12 THEN
+   RAISE EXCEPTION 'INVALID_IDEMPOTENCY_KEY';
+ END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended(p_idempotency_key, 0));
- SELECT id INTO new_donation_id FROM donations WHERE idempotency_key = p_idempotency_key;
- IF new_donation_id IS NOT NULL THEN RETURN new_donation_id; END IF;
- SELECT * INTO c FROM campaigns WHERE slug = p_campaign_slug AND status = 'ACTIVE' FOR UPDATE;
+ SELECT id,user_id INTO existing_id,existing_user_id
+ FROM donations WHERE idempotency_key=p_idempotency_key;
+ IF existing_id IS NOT NULL THEN
+   IF existing_user_id <> p_user_id THEN RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT'; END IF;
+   RETURN existing_id;
+ END IF;
+ SELECT * INTO c FROM campaigns WHERE slug=p_campaign_slug AND status='ACTIVE' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'CAMPAIGN_NOT_ACTIVE'; END IF;
- SELECT * INTO w FROM wallets WHERE user_id = p_user_id FOR UPDATE;
+ SELECT * INTO w FROM wallets WHERE user_id=p_user_id FOR UPDATE;
  IF NOT FOUND OR w.balance < p_amount THEN RAISE EXCEPTION 'INSUFFICIENT_BALANCE'; END IF;
  INSERT INTO donations(campaign_id,user_id,amount,donor_name,is_anonymous,message,source,status,idempotency_key)
- SELECT c.id,u.id,p_amount,CASE WHEN p_anonymous THEN NULL ELSE u.display_name END,p_anonymous,left(p_message,1000),'WALLET','PENDING',p_idempotency_key
- FROM users u WHERE u.id=p_user_id RETURNING id INTO new_donation_id;
- INSERT INTO wallet_ledger(user_id,direction,amount,balance_before,balance_after,entry_type,reference_type,reference_id,idempotency_key,note)
- VALUES(p_user_id,'DEBIT',p_amount,w.balance,w.balance-p_amount,'DONATION','DONATION',new_donation_id::text,'donation:'||p_idempotency_key,'Donasi kampanye '||c.title);
+ SELECT c.id,u.id,p_amount,CASE WHEN p_anonymous THEN NULL ELSE u.display_name END,
+        p_anonymous,left(p_message,1000),'WALLET','PENDING',p_idempotency_key
+ FROM users u WHERE u.id=p_user_id AND u.status='active'
+ RETURNING id INTO new_donation_id;
+ IF new_donation_id IS NULL THEN RAISE EXCEPTION 'USER_NOT_ACTIVE'; END IF;
+ INSERT INTO wallet_ledger(user_id,direction,amount,entry_type,reference_type,reference_id,idempotency_key,note)
+ VALUES(p_user_id,'DEBIT',p_amount,'DONATION','DONATION',new_donation_id::text,
+        'donation:'||p_idempotency_key,'Donasi kampanye '||c.title);
  UPDATE donations SET status='CONFIRMED',accounted_at=now() WHERE id=new_donation_id;
  UPDATE campaigns SET collected_amount=collected_amount+p_amount,updated_at=now() WHERE id=c.id;
  RETURN new_donation_id;
