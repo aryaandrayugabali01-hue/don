@@ -1,16 +1,25 @@
 # DonasiKita on Cloudflare + Neon
 
-Frontend and edge API: Cloudflare Workers (JavaScript module Worker).
-Database: Neon Free PostgreSQL.
-Repository: aryaandrayugabali01-hue/don
-Worker: `donasikita`
-Temporary URL: https://donasikita.premiumdigital-id.workers.dev
-Neon project: `delicate-morning-92906819`
-Neon branch: `br-ancient-glitter-biatocg4` (main)
-Neon database: `donasikita`
+Frontend and edge API: Cloudflare Workers (JavaScript module Worker).  
+Database: Neon Free PostgreSQL.  
+Repository: aryaandrayugabali01-hue/don  
+Worker: `donasikita`  
+Temporary URL: https://donasikita.premiumdigital-id.workers.dev  
+Neon project: `delicate-morning-92906819`  
+Neon branch: `br-ancient-glitter-biatocg4` (main)  
+Neon database: `donasikita`  
 Region: `aws-ap-southeast-1` (Singapore)
 
-The PHP-native prototype under `application/` remains preserved. Cloudflare Workers do not execute native PHP applications; the Worker source under `cloudflare/worker/` is the production edge application.
+## Source of truth
+
+- Visual and page-structure reference: [DonasiKita-main.zip](../DonasiKita-main.zip).
+- Detailed comparison and page-to-route gap list: [ZIP_REFERENCE_AUDIT.md](./ZIP_REFERENCE_AUDIT.md).
+- Production edge source: `worker/src/index.js`.
+- Production database source: `migrations-neon/`.
+
+The ZIP is a static UI prototype, not backend code. The Worker owns authentication, sessions, routes, database access, and transaction enforcement. The ZIP's demo form controls must be connected to real Worker handlers before being treated as functional.
+
+The historical PHP/MySQL prototype under `application/` is preserved for reference only. It is not the production runtime and its former `owner` role is not part of the active role model.
 
 ## Architecture
 
@@ -39,15 +48,9 @@ Database routines:
 - `auth_google_sync`: provisions a verified Google user, zero-balance wallet and server session.
 - `create_campaign_draft`: validates Admin role, creates the draft and logs the action.
 
-## Integration status
-
-The Worker has been ported from D1 to Neon Data API and deployed with its Durable Object signing store. Cloudflare confirms the Data API URL and Durable Object bindings. Neon confirms the Data API is active with the Worker JWKS URL and role claim path `$.role`.
-
-The deployment/configuration is confirmed. Public HTTP smoke tests and full user-journey verification remain pending; the build status file records these boundaries.
-
 ## Account roles
 
-- The application has only `member` and `admin` roles.
+- The active application has only `member` and `admin` roles.
 - The single Admin account is selected by the Cloudflare secret `ADMIN_EMAIL` after Google verifies the account email.
 - Other verified Google accounts are provisioned as Member accounts for donor activity.
 - There is no Owner account, Owner page, or in-app role-management screen.
@@ -67,8 +70,9 @@ Invoice creation and wallet settlement remain disabled. The exact merchant API b
 
 ## Launch sequence
 
-1. Verify public JWKS and Worker health, then test the database-backed session, wallet and campaign routes.
-2. Configure Google OAuth and `ADMIN_EMAIL`; test Member/Admin permissions.
-3. Verify Dipayuk in sandbox, complete reconciliation and backup controls, then add the custom domain last.
+1. Complete ZIP UI integration while keeping Worker routes and backend policy authoritative.
+2. Verify public JWKS and Worker health, then test database-backed session, wallet, campaign routes, CSRF and simulation guards.
+3. Configure Google OAuth and `ADMIN_EMAIL`; test Member/Admin permissions.
+4. Verify Dipayuk in sandbox, complete reconciliation and backup controls, then add the custom domain last.
 
 Never accept real funds until payment reconciliation, fraud controls, wallet accounting, refunds, backups and production checks are complete.
