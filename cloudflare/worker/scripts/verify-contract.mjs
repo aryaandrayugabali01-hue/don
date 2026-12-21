@@ -43,6 +43,8 @@ const checks={
  all25PagesBuilt:htmlFiles.length===25&&pages.every(p=>htmlFiles.includes(p)),
  all25RoutesMapped:pages.every(p=>routeBlock.includes('"'+p+'"')),
  allPagesLoadAdapter:await Promise.all(pages.map(async p=>(await read(join(publicDir,p))).includes('src="/app.js"'))).then(x=>x.every(Boolean)),
+ allPagesKeepOriginalMain:await Promise.all(pages.map(async p=>(await read(join(publicDir,p))).includes('<main'))).then(x=>x.every(Boolean)),
+
  all32VisualAssetsBuilt:imageFiles.length===21&&iconFiles.length===11,
  bothDistinctCssBuilt:!!(await read(join(publicDir,'src/output.css')))&&!!(await read(join(publicDir,'dist/assets/css/output.css'))),
  noNodeModules:!(await readdir(publicDir)).includes('node_modules'),
@@ -51,6 +53,10 @@ const checks={
  assetDoubleSlashNormalized:builder.includes('dist\\/+assets'),
  adapterKeepsOriginalDocument:!ui.includes('document.body.innerHTML')&&!ui.includes('document.body.replaceChildren'),
  adapterUsesOriginalMarkup:ui.includes('cloneNode(true)')&&ui.includes("const main = $('main')"),
+ campaignCardsCloneZipMarkup:ui.includes('campaignCardSource(main)')&&ui.includes('cloneNode(true)'),
+ donorPlaceholdersNotPresentedAsReal:ui.includes('hideUnverifiedDonorSections')&&ui.includes('tidak ditampilkan sebagai transaksi nyata'),
+ oauthButtonsOnlyStartGoogleFlow:ui.includes('primaryButton')&&ui.includes('oauthConfigured'),
+
  sessionEndpoint:source.includes('path === "/api/session"'),
  walletLedgerEndpoint:source.includes('path === "/api/wallet"')&&source.includes('"/internal/wallet"'),
  publicCampaignAndDetailEndpoints:source.includes('path === "/api/campaigns"')&&source.includes('path.match(/^\\/api\\/campaigns\\/([^/]+)$/)'),
@@ -60,7 +66,7 @@ const checks={
  allFiveSimulationSeeds:simulationSlugs.every(slug=>sql.includes(slug)),
  uiBlocksSimulation:ui.includes('is_simulation === true')&&ui.includes('SIMULASI · DATA CONTOH')&&ui.includes('Kampanye simulasi tidak dapat menerima donasi'),
  databaseAllowsReceiptRead:grants.includes('GRANT SELECT, INSERT, UPDATE ON TABLE public.donations TO donasikita_service;'),
- topupStillDisabled:ui.includes('Top-up Dipayuk belum aktif')&&source.includes('Webhook Dipayuk belum diaktifkan'),
+ topupStillDisabled:ui.includes('Top-up Dipayuk belum aktif')&&ui.includes("setText(headings[0], 'Top-up belum aktif')")&&source.includes('Webhook Dipayuk belum diaktifkan'),
  receiptIsVerified:ui.includes("api('/api/donations/' + encodeURIComponent(id))"),
  onlyMemberAndAdminRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!ui.toLowerCase().includes('owner'),
  googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback')
