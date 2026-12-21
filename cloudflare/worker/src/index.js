@@ -117,8 +117,8 @@ async function dataApiJwt(env) {
 }
 async function dataApiRequest(env, path, method = "GET", payload = null, prefer = "") {
   requireDB(env);
-  const base = env.NEON_DATA_API_URL.replace(/\\/+$/, "") + "/";
-  const target = new URL(String(path).replace(/^\\/+/, ""), base);
+  const base = env.NEON_DATA_API_URL.replace(/\/+$/, "") + "/";
+  const target = new URL(String(path).replace(/^\/+/, ""), base);
   const headers = new Headers({
     "accept":"application/json",
     "authorization":"Bearer " + await dataApiJwt(env)
