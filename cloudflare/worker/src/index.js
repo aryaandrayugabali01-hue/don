@@ -657,11 +657,11 @@ async function route(request,env) {
   if(path.startsWith("/api/")||path==="/webhooks/dipayuk")return apiRoute(request,env,path);
   if(path==="/auth/google"&&request.method==="GET")return googleStart(request,env);
   if(path==="/auth/google/callback"&&request.method==="GET")return googleCallback(request,env);
+  if (request.method === "GET" && env.ASSETS && (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/"))) {
+    return env.ASSETS.fetch(request);
+  }
   const user=await currentSession(request,env);
   if (request.method === "GET" && env.ASSETS) {
-    if (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/")) {
-      return env.ASSETS.fetch(request);
-    }
     const pageFile = staticPageForPath(path);
     if (pageFile) {
       const assetUrl = new URL("/" + pageFile, request.url);
