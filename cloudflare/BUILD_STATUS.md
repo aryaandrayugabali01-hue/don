@@ -34,17 +34,17 @@ Database routines present:
 - `donate_from_wallet`: locks campaign and wallet, validates balance, writes donation and ledger, and accounts for campaign collection in one database transaction.
 - `settle_topup`: checks payment order state, exact amount/currency and provider-event idempotency before wallet credit.
 - `auth_google_sync`: creates or updates a verified Google user, provisions an empty wallet, and opens a server session.
-- `create_campaign_draft`: validates Admin/Owner role, creates a draft, and writes an audit entry.
+- `create_campaign_draft`: validates Admin role, creates a draft, and writes an audit entry.
 
 Postgres migration source: `cloudflare/migrations-neon/0001_initial_postgres.sql`.
 
 ## Full implementation roadmap
-See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan, acceptance criteria and owner-provided dependencies.
+See [ROADMAP.md](./ROADMAP.md) for the complete staged delivery plan and acceptance criteria.
 
 ## Known launch dependencies
-- Google OAuth client ID, client secret and the approved Owner email are not yet configured as Worker bindings/secrets. Google login remains disabled until the account owner supplies and configures these values.
+- Google OAuth client ID/secret and `ADMIN_EMAIL` are not yet configured. The Google account matching `ADMIN_EMAIL` will become the single Admin; other verified accounts use Member access.
 - Dipayuk invoice creation and webhook settlement remain disabled until the merchant API base URL, authentication method, request/response contract, signature algorithm/header and sandbox credentials are verified.
-- No seed campaign has been published yet; Admin/Owner campaign creation currently creates drafts.
+- No seed campaign has been published yet; Admin campaign creation currently creates drafts.
 - Custom domain remains the final step.
 
 ## Free plan and operating limits
@@ -52,5 +52,5 @@ Neon Free project allowance is limited. Use the console usage meter to watch com
 
 ## Remaining before launch
 1. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
-2. Configure production Google OAuth and the Owner email, then exercise member/Admin/Owner login and permissions.
+2. Configure production Google OAuth and the Owner email, then exercise Member/Admin login and permissions.
 3. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
