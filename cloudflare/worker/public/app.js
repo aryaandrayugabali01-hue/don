@@ -39,7 +39,7 @@ async function detail(){
  const seg=path.split('/').filter(Boolean), slug=decodeURIComponent(seg[1]||query.get('slug')||'');
  let c=campaigns.find(x=>x.slug===slug);
  if(slug){try{const d=await api('/api/campaigns/'+encodeURIComponent(slug));if(d.campaign)c=d.campaign;}catch(e){if(!c){shell('Kampanye','<div class="error">'+esc(e.message)+'</div>');return;}}}
- if(!c){shell('Kampanye','<div class="empty">Kampanye tidak ditemukan atau belum aktif.</div><a class="btn" href="/kategori">Lihat kampanye</a>');return;}
+ if(!c){shell('Pilih Kampanye','<h1 class="title">Pilih kampanye</h1>'+(campaigns.length?campaigns.map(card).join(''):'<div class="empty">Belum ada kampanye aktif.</div>'));return;}
  const pct=c.target_amount>0?Math.min(100,Math.round(Number(c.collected_amount||0)/Number(c.target_amount)*100)):0, locked=c.is_simulation===true, idx=Math.max(0,campaigns.findIndex(x=>x.slug===c.slug));
  shell('Detail Kampanye','<span class="eyebrow">'+esc(c.category||'Kampanye')+'</span><h1 class="title">'+esc(c.title)+'</h1>'+(locked?'<p><span class="badge">SIMULASI · DATA CONTOH</span></p>':'')+'<img class="cover" src="'+images[idx%images.length]+'" alt="'+esc(c.title)+'"><div class="card"><div class="stats"><strong>'+money(c.collected_amount)+' terkumpul</strong><span>Target '+money(c.target_amount)+'</span></div><div class="bar"><span style="width:'+pct+'%"></span></div><p class="muted">'+esc(c.summary||'')+'</p></div><section class="section"><h2>Cerita kampanye</h2><p>'+esc(c.description||c.summary||'').replace(/\n/g,'<br>')+'</p><a class="chip" href="/campaign/'+encodeURIComponent(c.slug)+'/cerita">Baca cerita kampanye</a></section>'+(locked?'<div class="notice">Kampanye simulasi ini hanya untuk evaluasi. Donasi dinonaktifkan di halaman dan database menolak transaksi untuk kampanye simulasi.</div>':'<div class="actions"><a class="btn" href="/donasi?slug='+encodeURIComponent(c.slug)+'">Donasi menggunakan saldo</a>'+(auth.user?'<a class="btn alt" href="/wallet">Lihat saldo</a>':'<a class="btn alt" href="/login">Masuk untuk berdonasi</a>')+'</div>'));
 }
@@ -98,7 +98,7 @@ async function init(){
  const oldMain=$('main'),oldHtml=oldMain?oldMain.innerHTML:'';
  if(path==='/'||path==='/index.html')return home();
  if(path==='/kategori'||path==='/kategori/kemanusiaan'||path==='/kategori.html'||path==='/kategori_kemanusiaan.html')return category();
- if(path.startsWith('/campaign/'))return detail();
+ if(path.startsWith('/campaign/')||path==='/detail_post.html'||path==='/cerita.html')return detail();
  if(path==='/donasi'||path==='/donasi.html')return donatePage();
  if(path==='/konfirmasi-donasi'||path==='/konfirmasi_donasi.html')return confirmDonation();
  if(path==='/wallet'||path==='/riwayat'||path==='/riwayat.html')return auth.user?walletPage():authPage(false);
