@@ -15,7 +15,6 @@ Production preview: https://donasikita.premiumdigital-id.workers.dev
 - Fungsi database sensitif dibatasi ke role backend `donasikita_service`; akses eksekusi dari role anonim dan authenticated dicabut.
 - UI halaman publik, login placeholder, wallet, halaman kampanye, panel Admin sudah menjadi dasar Worker.
 - Pembuatan draft kampanye, alur review/approve/reject/pause/resume/close, dan audit log telah diimplementasikan.
-- Admin-only user listing dan promosi/demosi Admin telah diimplementasikan; akun Admin dan perubahan role diri sendiri dilindungi.
 
 ### Belum dibuktikan / belum selesai
 - HTTP end-to-end `/api/health`, `/api/campaigns`, login dan sesi pada versi terbaru belum seluruhnya diuji.
@@ -39,7 +38,7 @@ Acceptance: endpoint sehat, database dibaca Worker, error terukur, tidak ada aks
 1. Pasang Google OAuth production, state, PKCE, callback dan trusted origin.
 2. Verifikasi pembuatan akun, wallet awal nol, session cookie, CSRF, logout dan revoke session.
 3. Uji status active/suspended, session expiry dan login ulang.
-4. Terapkan penetapan Admin pertama melalui email yang telah disetujui dan diverifikasi; tidak memakai parameter publik untuk memberi role Admin.
+4. Tetapkan satu email Admin melalui secret `ADMIN_EMAIL`; penetapan role ditentukan server setelah verifikasi Google, bukan oleh parameter publik.
 
 Acceptance: Member/Admin masuk ke role yang benar dan tidak dapat menaikkan role sendiri.
 
