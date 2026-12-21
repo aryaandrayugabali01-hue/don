@@ -571,11 +571,77 @@ async function apiRoute(request, env, path) {
     const health = await neonRequest(env, "/health", null, "GET");
     return json({ok:true,app:APP_NAME,databaseConfigured:true,database:health.database,googleOAuthConfigured:!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET),dipayukEnabled:false});
   }
+  if (path === "/api/session" && request.method === "GET") {
+    const user = await currentSession(request, env);
+    return json({
+      user:user ? {
+        id:user.id, email:user.email, display_name:user.display_name,
+        picture_url:user.picture_url, role:user.role
+      } : null,
+      csrfToken:user?.csrf_token || null
+    });
+  }
   if (path === "/api/campaigns" && request.method === "GET") {
     return json(await neonRequest(env, "/public/campaigns", null, "GET"));
   }
+  const campaignMatch = path.match(/^\/api\/campaigns\/([^/]+)$/);
+  if (campaignMatch && request.method === "GET") {
+    const slug = decodeURIComponent(campaignMatch[1]);
+    return json(await neonRequest(env, "/public/campaigns/" + encodeURIComponent(slug), null, "GET"));
+  }
+  if (path === "/api/wallet" && request.method === "GET") {
+    const user = await requireUser(request, env);
+    return json(await neonRequest(env, "/internal/wallet", { sessionHash:user.token_hash }));
+  }
+  if (path === "/api/donations" && request.method === "POST") {
+    const user = await requireUser(request, env);
+    const csrf = request.headers.get("x-csrf-token") || "";
+    if (!safeEqual(csrf, user.csrf_token)) throw new HttpError(419, "Token keamanan tidak valid. Muat ulang halaman.");
+    const payload = await request.json().catch(() => null);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new HttpError(400, "Data donasi tidak valid.");
+    const slug = String(payload.slug || "").trim();
+    const amount = Number(payload.amount);
+    const message = String(payload.message || "").trim().slice(0,1000);
+    const anonymous = payload.anonymous === true;
+    const idempotencyKey = String(request.headers.get("idempotency-key") || "");
+    if (!slug || !Number.isSafeInteger(amount) || amount < 1000 || amount > 100000000) {
+      throw new HttpError(400, "Nominal donasi harus Rp1.000 sampai Rp100.000.000.");
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      throw new HttpError(400, "Kunci transaksi tidak valid. Muat ulang halaman donasi.");
+    }
+    const result = await neonRequest(env, "/internal/donations", {
+      sessionHash:user.token_hash, slug, amount, message, anonymous,
+      idempotencyKey
+    });
+    return json({ id:result.id, status:result.status || "CONFIRMED" }, 201);
+  }
   if(path==="/webhooks/dipayuk"&&request.method==="POST")return json({ok:false,error:"Webhook Dipayuk belum diaktifkan sebelum signature merchant diverifikasi."},503);
   return json({error:"Endpoint tidak ditemukan."},404);
+}
+
+function staticPageForPath(path) {
+  const fixed = {
+    "/": "index.html", "/index.html": "index.html",
+    "/kategori": "kategori.html", "/kategori/kemanusiaan": "kategori_kemanusiaan.html",
+    "/login": "login.html", "/login.html": "login.html",
+    "/daftar": "daftar.html", "/daftar.html": "daftar.html",
+    "/akun": "akun.html", "/akun.html": "akun.html",
+    "/profil": "profile.html", "/profil/edit": "edit_profile.html",
+    "/riwayat": "riwayat.html", "/wallet": "riwayat.html",
+    "/donasi": "donasi.html", "/donasi.html": "donasi.html",
+    "/konfirmasi-donasi": "konfirmasi_donasi.html",
+    "/pembayaran": "pembayaran.html", "/topup": "pembayaran.html",
+    "/pembayaran/berhasil": "pembayaran_berhasil.html",
+    "/faq": "faq.html", "/syarat-ketentuan": "syarat-ketentuan.html",
+    "/tentang": "tentang-donasikita.html",
+    "/lupa-katasandi": "lupa_katasandi.html",
+    "/ubah-katasandi": "ubah_katasandi.html"
+  };
+  if (fixed[path]) return fixed[path];
+  if (/^\/campaign\/[^/]+\/cerita$/.test(path)) return "cerita.html";
+  if (/^\/campaign\/[^/]+$/.test(path)) return "detail_post.html";
+  return null;
 }
 
 async function route(request,env) {
@@ -592,6 +658,16 @@ async function route(request,env) {
   if(path==="/auth/google"&&request.method==="GET")return googleStart(request,env);
   if(path==="/auth/google/callback"&&request.method==="GET")return googleCallback(request,env);
   const user=await currentSession(request,env);
+  if (request.method === "GET" && env.ASSETS) {
+    if (path === "/app.js" || path === "/src/output.css" || path.startsWith("/dist/assets/")) {
+      return env.ASSETS.fetch(request);
+    }
+    const pageFile = staticPageForPath(path);
+    if (pageFile) {
+      const assetUrl = new URL("/" + pageFile, request.url);
+      return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
+  }
   if(path==="/"&&request.method==="GET")return home(request,env,user);
   if(path==="/login"&&request.method==="GET"){
     const configured=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
