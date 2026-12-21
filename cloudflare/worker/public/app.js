@@ -242,6 +242,20 @@
     }
   }
 
+  function hideUnverifiedDonorSections(main) {
+    const sections = [
+      ['Donatur', 'Daftar donatur belum tersedia dari backend. Informasi contoh pada paket ZIP tidak ditampilkan sebagai transaksi nyata.'],
+      ['Doa Donatur', 'Ucapan dan doa donatur belum tersedia dari backend. Konten contoh pada paket ZIP disembunyikan.']
+    ];
+    for (const [headingText, message] of sections) {
+      const heading = $('h2', main).find(node => node.textContent.trim() === headingText);
+      if (!heading || !heading.parentElement) continue;
+      const section = heading.parentElement;
+      const note = element('p', 'text-sm text-gray-500 py-4', message);
+      section.replaceChildren(heading, note);
+    }
+  }
+
   async function campaignDetail(main, story = false) {
     const segments = path.split('/').filter(Boolean);
     const slug = segments[0] === 'campaign' ? decodeURIComponent(segments[1] || '') : query.get('slug') || '';
@@ -251,6 +265,7 @@
       return;
     }
     updateCampaignDetail(main, campaign, story);
+    if (!story) hideUnverifiedDonorSections(main);
   }
 
   function loginPage(main, register = false) {
@@ -279,6 +294,17 @@
       if (oauthConfigured) location.href = '/auth/google';
       else notice(main, 'Google OAuth belum dikonfigurasi pada Worker. Login belum dapat diuji sampai kredensial OAuth tersedia.', 'error');
     };
+
+    const primaryButton = $('button', main).find(button => /^(Masuk Sekarang|Daftar)$/i.test(button.textContent.trim()));
+    if (primaryButton && primaryButton !== googleButton) {
+      primaryButton.type = 'button';
+      primaryButton.disabled = !oauthConfigured;
+      primaryButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        beginLogin();
+      });
+    }
 
     if (googleButton) {
       googleButton.type = 'button';
@@ -617,6 +643,9 @@
   }
 
   function topupPage(main) {
+    const headings = $('h1', main);
+    if (headings[0]) setText(headings[0], 'Top-up belum aktif');
+    if (headings[1]) setText(headings[1], 'Dipayuk belum tersedia');
     $$('button,input,select', main).forEach(control => { control.disabled = true; });
     $$('a', main).filter(link => /Konfirmasi|Bayar|Top ?up/i.test(link.textContent)).forEach(link => {
       link.removeAttribute('href');
