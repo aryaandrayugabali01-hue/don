@@ -28,4 +28,7 @@ Wrangler configuration is `cloudflare/wrangler.jsonc`; static assets are bound t
 - `is_simulation=true` remains visibly marked in UI and rejected by the database routine. Never convert demo campaigns into real campaigns by altering the UI.
 - Dipayuk top-up and webhook remain disabled until merchant documentation/signature verification is complete.
 
+## ZIP page adapter
+The adapter in `public/app.js` runs inside each original ZIP page and updates only the relevant content nodes. Campaign cards are cloned from the ZIP's own card markup; the adapter does not replace `document.body`, inject a replacement site shell, or rewrite the informational pages. FAQ, About and Terms remain static ZIP content.
+
 The historical PHP application is not deployed by this package.
