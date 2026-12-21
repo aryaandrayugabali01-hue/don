@@ -3,41 +3,51 @@
 Updated: 2026-12-21
 
 ## Hosting and database
-- Cloudflare Worker: `donasikita`
-- Temporary URL: https://donasikita.premiumdigital-id.workers.dev
-- workers.dev route enabled; logs and traces enabled.
-- Neon Free PostgreSQL project: `delicate-morning-92906819`
-- Region: `aws-ap-southeast-1` (Singapore), PostgreSQL 17.
-- Branch: `main`; database: `donasikita`.
-- Neon Data API is active and configured for external JWT authentication using the Worker's JWKS endpoint.
-- Worker configuration contains the Neon Data API URL and a Durable Object signing-key store. The deployed Worker settings confirm both bindings and the SQLite Durable Object namespace.
-- Custom domain remains deferred.
+- Cloudflare Worker `donasikita` is deployed on workers.dev:
+  https://donasikita.premiumdigital-id.workers.dev
+- Worker logs and traces are enabled.
+- Custom domain intentionally deferred.
+- Neon Free PostgreSQL project: `DonasiKita`
+- Project: `delicate-morning-92906819`
+- Region: `aws-ap-southeast-1` (Singapore)
+- Branch: `main` (`br-ancient-glitter-biatocg4`)
+- Database: `donasikita`; PostgreSQL 17.
+- Neon Data API is active at the branch REST endpoint and uses an external JWKS provider at the Worker `/.well-known/jwks.json` route.
 
-## Database structure and safeguards
-Tables: `users`, `sessions`, `wallets`, `campaigns`, `payment_orders`, `donations`, `wallet_ledger`, `webhook_events`, `admin_audit_logs`, and `system_settings`.
+## Worker-to-Neon integration
+- The Worker has been ported from the unavailable D1 binding to Neon Data API requests.
+- Cloudflare Durable Object class `JwtSigningKeyStore` was deployed with SQLite storage migration tag `v1`.
+- The Durable Object creates and stores its RS256 signing pair internally; the Worker signs short-lived service JWTs without embedding a private key in source code or a plain-text variable.
+- Cloudflare settings confirm `JWT_KEY_STORE` and `NEON_DATA_API_URL` bindings.
+- JWT role: `donasikita_service`; Neon Data API role claim path: `$.role`.
+- Runtime HTTP smoke test against JWKS and `/api/health` is still pending external endpoint verification. Deployment/configuration success is confirmed; end-to-end request success is not yet claimed.
 
-Installed routines:
-- `auth_google_sync`: creates/updates a user, creates the zero-balance wallet and session.
-- `create_campaign_draft`: enforces admin/owner role and records an audit entry.
-- `wallet_ledger_apply`: locks the wallet, calculates balance changes and blocks negative balances.
-- `donate_from_wallet`: validates active campaign and balance, uses an idempotency lock, and records donation, ledger debit and campaign collection atomically.
-- `settle_topup`: validates pending order, amount, currency and provider-event uniqueness before wallet credit.
+## Database schema and routines
+The ten public application tables are present:
+- `users`, `sessions`, `wallets`
+- `campaigns`, `payment_orders`, `donations`
+- `wallet_ledger`, `webhook_events`
+- `admin_audit_logs`, `system_settings`
 
-The live database has the service-role permissions required by the Worker, including ledger insert permission. The donation routine was corrected so retries return the original donation before checking the now-reduced wallet balance, and cross-user idempotency-key reuse is rejected.
+Database routines present:
+- `wallet_ledger_apply`: serializes wallet credits/debits and blocks negative balances.
+- `donate_from_wallet`: locks campaign and wallet, validates balance, writes donation and ledger, and accounts for campaign collection in one database transaction.
+- `settle_topup`: checks payment order state, exact amount/currency and provider-event idempotency before wallet credit.
+- `auth_google_sync`: creates or updates a verified Google user, provisions an empty wallet, and opens a server session.
+- `create_campaign_draft`: validates Admin/Owner role, creates a draft, and writes an audit entry.
 
-## Current implementation boundary
-- Worker-to-Neon configuration is deployed at the Cloudflare settings level. A full HTTP smoke test of `/api/health` and the Google sign-in flow remains to be confirmed.
-- Google OAuth client credentials and the intended Owner email still need production values.
-- Dipayuk invoice creation and webhook settlement remain disabled until the merchant API contract and signature verification are confirmed.
-- No real payment acceptance is enabled.
-- The PHP-native prototype under `application/` remains preserved.
+Postgres migration source: `cloudflare/migrations-neon/0001_initial_postgres.sql`.
 
-## Neon Free operational limits
-100 CU-hours/project/month, 1 GB PostgreSQL storage/project, 5 GB public network transfer/month, 10 branches, 6-hour restore history, scale-to-zero after inactivity, no uptime SLA and no scheduled backups. Treat this as a development/low-volume launch tier and add backup/monitoring plans before production funds are held.
+## Known launch dependencies
+- Google OAuth client ID, client secret and the approved Owner email are not yet configured as Worker bindings/secrets. Google login remains disabled until the account owner supplies and configures these values.
+- Dipayuk invoice creation and webhook settlement remain disabled until the merchant API base URL, authentication method, request/response contract, signature algorithm/header and sandbox credentials are verified.
+- No seed campaign has been published yet; Admin/Owner campaign creation currently creates drafts.
+- Custom domain remains the final step.
 
-## Remaining launch sequence
-1. Complete HTTP smoke tests for database health, Google login, sessions, role gates, campaign creation and wallet donations.
-2. Add production Google OAuth client ID/secret and confirm the Owner email.
-3. Verify Dipayuk merchant documentation, then implement QRIS invoice creation, signed webhook validation and reconciliation.
-4. Complete campaign review/publish workflow and security tests.
-5. Configure the custom domain last.
+## Free plan and operating limits
+Neon Free project allowance is limited. Use the console usage meter to watch compute-hours, database storage and public network transfer. The project currently uses a dedicated 0.25 CU compute configuration. Free plan does not provide an uptime SLA or scheduled automatic backups.
+
+## Remaining before launch
+1. Verify JWKS and `/api/health` over the public Worker URL, then run session, wallet and campaign integration tests.
+2. Configure production Google OAuth and the Owner email, then exercise member/Admin/Owner login and permissions.
+3. Complete campaign publication, Dipayuk sandbox/payment reconciliation, production backup strategy, and only then custom-domain setup.
