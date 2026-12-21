@@ -694,8 +694,7 @@
     if (path === '/akun' || path === '/akun.html' || path === '/before_login.html') return accountPage(main, false);
     if (path === '/profil' || path === '/profile.html') return accountPage(main, false);
     if (path === '/profil/edit' || path === '/edit_profile.html') return accountPage(main, true);
-    if (path === '/pembayaran' || path === '/pembayaran.html' || path === '/topup' ||
-) return topupPage(main);
+    if (path === '/pembayaran' || path === '/pembayaran.html' || path === '/topup') return topupPage(main);
     if (path === '/donasi/berhasil' || path === '/pembayaran/berhasil' || path === '/pembayaran_berhasil.html') return receiptPage(main);
     if (path === '/lupa-katasandi' || path === '/lupa_katasandi.html' ||
       path === '/ubah-katasandi' || path === '/ubah_katasandi.html' ||
