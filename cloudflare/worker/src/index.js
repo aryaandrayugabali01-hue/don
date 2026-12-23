@@ -162,7 +162,7 @@ function layout(title, content, user = null) {
     : '<a class="pill" href="/login">Masuk Google</a>';
   return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#477d31"><title>' +
     esc(title) + ' | DonasiKita</title><meta name="description" content="Salurkan kebaikan dengan mudah dan transparan bersama DonasiKita."><style>' + css +
-    '</style></head><body><header class="wrap nav"><a class="brand" href="/"><span class="mark">D</span>DonasiKita</a><nav class="links"><a href="/">Beranda</a><a class="optional" href="/#kampanye">Kampanye</a>' + account +
+    '</style></head><body><header class="wrap nav"><a class="brand" href="/"><span class="mark">D</span>DonasiKita</a><nav class="links"><a href="/">Beranda</a><a class="optional" href="/#kampanye">Kampanye</a><a href="/bantuan">Bantuan</a><a href="/donasi-barang">Donasi barang</a>' + account +
     '</nav></header><main class="wrap">' + content + '</main><footer class="wrap footer">DonasiKita · Kebaikan yang tercatat dan transparan.</footer></body></html>';
 }
 function pageError(title, message, status = 400) {
@@ -405,6 +405,13 @@ async function neonRequest(env, path, payload = null, method = "POST") {
     const rows=await dataApiRequest(env,"rpc/create_help_request_comment","POST",{p_user_id:user.id,p_request_id:String(payload.requestId||""),p_body:String(payload.body||"")});
     return rows?.[0]||{};
   }
+
+  if (path === "/internal/admin/help-request-comments/list") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash);
+    if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const q=new URLSearchParams({select:"id,request_id,body,is_hidden,created_at,users(display_name)",order:"created_at.desc",limit:"100"});
+    return {comments:await dataApiRequest(env,"help_request_comments?"+q.toString())||[]};
+  }
   if (path === "/internal/admin/help-requests/status") {
     const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
     const rows=await dataApiRequest(env,"rpc/transition_help_request","POST",{p_admin_user_id:user.id,p_request_id:String(payload.requestId||""),p_action:String(payload.action||""),p_reason:payload.reason||null});
@@ -616,9 +623,10 @@ async function adminPage(env,user) {
   if (user.role !== "admin") throw new HttpError(403,"Akses pengelola diperlukan.");
   const data = await neonRequest(env, "/internal/admin/campaigns/list", { sessionHash:user.token_hash });
 
-  const [helpData,goodsData]=await Promise.all([
+  const [helpData,goodsData,commentData]=await Promise.all([
     neonRequest(env,"/internal/admin/help-requests/list",{sessionHash:user.token_hash}),
-    neonRequest(env,"/internal/admin/goods-donations/list",{sessionHash:user.token_hash})
+    neonRequest(env,"/internal/admin/goods-donations/list",{sessionHash:user.token_hash}),
+    neonRequest(env,"/internal/admin/help-request-comments/list",{sessionHash:user.token_hash})
   ]);
   const helpRows=(helpData.requests||[]).map(item=>{
     const a=[];
@@ -639,6 +647,12 @@ async function adminPage(env,user) {
     if(item.status==="ALLOCATED")a.push('<form method="post" action="/admin/donasi-barang/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="donation_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="fulfill"><button class="pill">Tandai tersalurkan</button></form>');
     return '<div class="campaign-row"><div><strong>'+esc(item.title)+'</strong><div class="muted">'+esc(item.quantity)+' · '+esc(item.location)+' · '+esc(item.users?.display_name||"Member")+'</div><span class="label">'+esc(goodsDonationStatusLabel(item.status))+'</span></div><div class="row-actions">'+a.join("")+'</div></div>';
   }).join("");
+
+  const commentRows=(commentData.comments||[]).map(item=>{
+    const action=item.is_hidden?"restore":"hide",label=item.is_hidden?"Pulihkan":"Sembunyikan";
+    return '<div class="campaign-row"><div><strong>'+esc(item.users?.display_name||"Member")+'</strong><p class="muted">'+esc(item.body)+'</p><span class="label">'+(item.is_hidden?"Disembunyikan":"Tampil")+'</span></div><form method="post" action="/admin/komentar-bantuan/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="comment_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="'+action+'"><button class="pill">'+label+'</button></form></div>';
+  }).join("");
+  const commentSection='<section class="section"><span class="eyebrow">MODERASI KOMUNITAS</span><h2>Komentar bantuan</h2><div class="panel">'+(commentRows||'<p class="muted">Belum ada komentar.</p>')+'</div></section>';
   const helpSection='<section class="section"><span class="eyebrow">MODERASI MASYARAKAT</span><h2>Permintaan bantuan</h2><div class="panel">'+(helpRows||'<p class="muted">Belum ada permintaan bantuan.</p>')+'</div></section>';
   const goodsSection='<section class="section"><span class="eyebrow">DONASI NON-TUNAI</span><h2>Penawaran donasi barang</h2><div class="panel">'+(goodsRows||'<p class="muted">Belum ada penawaran barang.</p>')+'</div></section>';
   const actionForm = (campaign, action, label, extra = "") =>
@@ -663,7 +677,7 @@ async function adminPage(env,user) {
     return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong>'+(c.is_simulation?' <span class="simulation-tag">SIMULASI</span>':'')+'<div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+updateForm+'</div></div>';
   }).join("");
   const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
-  return html(layout("Panel Admin",content+helpSection+goodsSection,user));
+  return html(layout("Panel Admin",content+helpSection+goodsSection+commentSection,user));
 }
 
 async function campaignPage(env, request, user, slug) {
@@ -755,6 +769,14 @@ async function handlePost(request, env, path, user) {
       const donationId=String(f.get("donation_id")||"").trim();if(!/^[0-9a-f-]{36}$/i.test(donationId)||!["approve","reject","allocate","fulfill","close"].includes(action))throw new HttpError(400,"Tindakan donasi barang tidak valid.");if(action==="reject"&&!reason)throw new HttpError(400,"Alasan penolakan wajib diisi.");
       await neonRequest(env,"/internal/admin/goods-donations/status",{sessionHash:current.token_hash,donationId,action,reason});
     }
+    return redirect("/admin");
+  }
+
+  if(path==="/admin/komentar-bantuan/status"){
+    requireDB(env);const current=user||await requireUser(request,env);if(current.role!=="admin")throw new HttpError(403,"Akses pengelola diperlukan.");await verifyCsrf(request,current);
+    const f=await formData(request),commentId=String(f.get("comment_id")||"").trim(),action=String(f.get("action")||"");
+    if(!/^[0-9a-f-]{36}$/i.test(commentId)||!["hide","restore"].includes(action))throw new HttpError(400,"Tindakan komentar tidak valid.");
+    await neonRequest(env,"/internal/admin/help-request-comments/status",{sessionHash:current.token_hash,commentId,hidden:action==="hide"});
     return redirect("/admin");
   }
   if(path==="/admin/campaign-updates"){
