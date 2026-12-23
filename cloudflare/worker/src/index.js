@@ -417,6 +417,15 @@ async function neonRequest(env, path, payload = null, method = "POST") {
     const rows=await dataApiRequest(env,"rpc/transition_help_request","POST",{p_admin_user_id:user.id,p_request_id:String(payload.requestId||""),p_action:String(payload.action||""),p_reason:payload.reason||null});
     return rows?.[0]||{};
   }
+
+  if (path === "/internal/admin/help-request-comments/status") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash);
+    if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const result=await dataApiRequest(env,"rpc/moderate_help_request_comment","POST",{
+      p_admin_user_id:user.id,p_comment_id:String(payload.commentId||""),p_hidden:payload.hidden!==false
+    });
+    return {hidden:result===true||result?.[0]===true};
+  }
   if (path === "/internal/goods-donations/mine") {
     const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
     const q=new URLSearchParams({select:"id,title,category,quantity,location,status,moderation_reason,created_at",user_id:"eq."+user.id,order:"created_at.desc",limit:"100"});
