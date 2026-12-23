@@ -82,6 +82,7 @@ const checks={
   campaignStoryUpdates:goodsSql.includes('CREATE TABLE IF NOT EXISTS public.campaign_updates')&&goodsSql.includes('public.public_campaign_updates'),
   campaignUpdatesExcludeSimulation:goodsSql.includes('c.is_simulation=false')&&goodsSql.includes('c.status=\'ACTIVE\''),
   adminOnlyNewRoutines:helpSql.includes('TO donasikita_service')&&goodsSql.includes('TO donasikita_service')&&helpSql.includes('FROM PUBLIC, anonymous, authenticated')&&goodsSql.includes('FROM PUBLIC,anonymous,authenticated'),
+  communityApiRoutesAreUnique:(source.split('if(path==="/api/help-requests"&&request.method==="GET")').length-1)===1&&(source.split('if(path==="/api/goods-donations"&&request.method==="GET")').length-1)===1,
   workerHelpAndGoodsRoutes:source.includes('path==="/bantuan"')&&source.includes('path==="/donasi-barang"')&&source.includes('/admin/permintaan-bantuan/status')&&source.includes('/admin/donasi-barang/status'),
   workerAdminCommentModeration:source.includes('/admin/komentar-bantuan/status')&&source.includes('moderate_help_request_comment'),
   workerCampaignUpdateAdmin:source.includes('/admin/campaign-updates')&&source.includes('rpc/create_campaign_update'),
