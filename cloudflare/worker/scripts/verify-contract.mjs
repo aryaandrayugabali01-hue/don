@@ -8,7 +8,7 @@ const worker=resolve(here,'..');
 const root=resolve(worker,'../..');
 const publicDir=join(worker,'public');
 const read=path=>readFile(path,'utf8');
-const [source,ui,sql,grants,roles,configText,builder,helpSql,goodsSql]=await Promise.all([
+const [source,ui,sql,grants,roles,configText,builder,helpSql,goodsSql,rpcFixSql]=await Promise.all([
  read(join(worker,'src/index.js')),
  read(join(publicDir,'app.js')),
  read(join(root,'cloudflare/migrations-neon/0006_simulation_campaigns.sql')),
@@ -17,7 +17,8 @@ const [source,ui,sql,grants,roles,configText,builder,helpSql,goodsSql]=await Pro
  read(join(root,'cloudflare/wrangler.jsonc')),
  read(join(worker,'scripts/prepare-assets.mjs')),
  read(join(root,'cloudflare/migrations-neon/0007_help_requests.sql')),
- read(join(root,'cloudflare/migrations-neon/0008_goods_and_campaign_updates.sql'))
+ read(join(root,'cloudflare/migrations-neon/0008_goods_and_campaign_updates.sql')),
+ read(join(root,'cloudflare/migrations-neon/0009_fix_community_rpc_return_types.sql'))
 ]);
 const config=JSON.parse(configText);
 const pages=[
@@ -82,6 +83,8 @@ const checks={
   campaignStoryUpdates:goodsSql.includes('CREATE TABLE IF NOT EXISTS public.campaign_updates')&&goodsSql.includes('public.public_campaign_updates'),
   campaignUpdatesExcludeSimulation:goodsSql.includes('c.is_simulation=false')&&goodsSql.includes('c.status=\'ACTIVE\''),
   adminOnlyNewRoutines:helpSql.includes('TO donasikita_service')&&goodsSql.includes('TO donasikita_service')&&helpSql.includes('FROM PUBLIC, anonymous, authenticated')&&goodsSql.includes('FROM PUBLIC,anonymous,authenticated'),
+  commentRpcReturnsText:rpcFixSql.includes('c.body::text'),
+  campaignUpdateRpcReturnsText:rpcFixSql.includes('u.title::text,u.body::text'),
   communityApiRoutesAreUnique:(source.split('if(path==="/api/help-requests"&&request.method==="GET")').length-1)===1&&(source.split('if(path==="/api/goods-donations"&&request.method==="GET")').length-1)===1,
   workerHelpAndGoodsRoutes:source.includes('path==="/bantuan"')&&source.includes('path==="/donasi-barang"')&&source.includes('/admin/permintaan-bantuan/status')&&source.includes('/admin/donasi-barang/status'),
   workerAdminCommentModeration:source.includes('/admin/komentar-bantuan/status')&&source.includes('moderate_help_request_comment'),
