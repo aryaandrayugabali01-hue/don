@@ -92,5 +92,7 @@ const checks={
   frontendCampaignUpdates:ui.includes('/updates')&&ui.includes('renderCampaignUpdates'),
   memberCommunityLinks:ui.includes('Permintaan Bantuan Saya')&&ui.includes('Donasi Barang Saya'),
   helpAndGoodsUseExistingRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!source.toLowerCase().includes('owner')
+};
+
 for(const [name,ok] of Object.entries(checks))assert.equal(ok,true,'Integration check failed: '+name);
 console.log('DonasiKita integration checks passed: '+Object.keys(checks).length+'/'+Object.keys(checks).length);
