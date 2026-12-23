@@ -162,7 +162,7 @@ function layout(title, content, user = null) {
     : '<a class="pill" href="/login">Masuk Google</a>';
   return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#477d31"><title>' +
     esc(title) + ' | DonasiKita</title><meta name="description" content="Salurkan kebaikan dengan mudah dan transparan bersama DonasiKita."><style>' + css +
-    '</style></head><body><header class="wrap nav"><a class="brand" href="/"><span class="mark">D</span>DonasiKita</a><nav class="links"><a href="/">Beranda</a><a class="optional" href="/#kampanye">Kampanye</a>' + account +
+    '</style></head><body><header class="wrap nav"><a class="brand" href="/"><span class="mark">D</span>DonasiKita</a><nav class="links"><a href="/">Beranda</a><a class="optional" href="/#kampanye">Kampanye</a><a href="/bantuan">Bantuan</a><a href="/donasi-barang">Donasi barang</a>' + account +
     '</nav></header><main class="wrap">' + content + '</main><footer class="wrap footer">DonasiKita · Kebaikan yang tercatat dan transparan.</footer></body></html>';
 }
 function pageError(title, message, status = 400) {
@@ -257,6 +257,43 @@ async function neonRequest(env, path, payload = null, method = "POST") {
     });
     return { campaigns:await dataApiRequest(env, "campaigns?" + q.toString()) || [] };
   }
+
+  if (method === "GET" && path === "/public/help-requests") {
+    const q=new URLSearchParams({select:"id,title,request_type,category,description,quantity,location,target_amount,status,requester_name,votes_count,comments_count,created_at",order:"created_at.desc",limit:"50"});
+    return {requests:await dataApiRequest(env,"public_help_requests?"+q.toString())||[]};
+  }
+  if (method === "GET" && path.startsWith("/public/help-requests/") && path.endsWith("/comments")) {
+    const id=path.slice("/public/help-requests/".length,-"/comments".length);
+    if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,"ID permintaan tidak valid.");
+    const q=new URLSearchParams({select:"id,body,created_at,users(display_name)",request_id:"eq."+id,is_hidden:"eq.false",order:"created_at.asc",limit:"100"});
+    return {comments:await dataApiRequest(env,"help_request_comments?"+q.toString())||[]};
+  }
+  if (method === "GET" && path.startsWith("/public/help-requests/")) {
+    const id=path.slice("/public/help-requests/".length);
+    if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,"ID permintaan tidak valid.");
+    const q=new URLSearchParams({select:"id,title,request_type,category,description,quantity,location,target_amount,status,requester_name,votes_count,comments_count,created_at",id:"eq."+id,limit:"1"});
+    const rows=await dataApiRequest(env,"public_help_requests?"+q.toString());
+    return {request:rows?.[0]||null};
+  }
+  if (method === "GET" && path === "/public/goods-donations") {
+    const q=new URLSearchParams({select:"id,title,category,quantity,description,location,status,created_at,donor_name",order:"created_at.desc",limit:"50"});
+    return {donations:await dataApiRequest(env,"public_goods_donations?"+q.toString())||[]};
+  }
+  if (method === "GET" && path.startsWith("/public/campaigns/") && (path.endsWith("/updates") || path.endsWith("/donors"))) {
+    const rest=path.slice("/public/campaigns/".length);
+    const kind=path.endsWith("/updates")?"updates":"donors";
+    const slug=decodeURIComponent(rest.slice(0,rest.lastIndexOf("/")));
+    const cq=new URLSearchParams({select:"id,is_simulation",slug:"eq."+slug,status:"eq.ACTIVE",limit:"1"});
+    const rows=await dataApiRequest(env,"campaigns?"+cq.toString());
+    const campaign=rows?.[0];
+    if(!campaign||campaign.is_simulation) return kind==="updates"?{updates:[]}:{donors:[]};
+    if(kind==="updates"){
+      const q=new URLSearchParams({select:"id,title,body,created_at,author_name",campaign_id:"eq."+campaign.id,order:"created_at.desc",limit:"50"});
+      return {updates:await dataApiRequest(env,"public_campaign_updates?"+q.toString())||[]};
+    }
+    const q=new URLSearchParams({select:"id,amount,donor_name,is_anonymous,message,created_at",campaign_id:"eq."+campaign.id,status:"eq.CONFIRMED",order:"created_at.desc",limit:"50"});
+    return {donors:await dataApiRequest(env,"donations?"+q.toString())||[]};
+  }
   if (method === "GET" && path.startsWith("/public/campaigns/")) {
     const slug = decodeURIComponent(path.slice("/public/campaigns/".length));
     const q = new URLSearchParams({
@@ -341,6 +378,78 @@ async function neonRequest(env, path, payload = null, method = "POST") {
       if (message.includes("REJECTION_REASON_REQUIRED")) throw new HttpError(400,"Alasan penolakan wajib diisi.");
       throw error;
     }
+  }
+
+  if (path === "/internal/help-requests/mine") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const q=new URLSearchParams({select:"id,title,request_type,category,quantity,location,target_amount,status,moderation_reason,created_at,updated_at",user_id:"eq."+user.id,order:"created_at.desc",limit:"100"});
+    return {requests:await dataApiRequest(env,"help_requests?"+q.toString())||[]};
+  }
+  if (path === "/internal/admin/help-requests/list") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const q=new URLSearchParams({select:"id,title,request_type,category,quantity,location,target_amount,status,moderation_reason,created_at,users(display_name,email)",order:"created_at.desc",limit:"100"});
+    return {requests:await dataApiRequest(env,"help_requests?"+q.toString())||[]};
+  }
+  if (path === "/internal/help-requests/create") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const rows=await dataApiRequest(env,"rpc/create_help_request","POST",{p_user_id:user.id,p_title:String(payload.title||""),p_request_type:String(payload.requestType||""),p_category:String(payload.category||"Umum"),p_description:String(payload.description||""),p_quantity:payload.quantity?String(payload.quantity):null,p_location:String(payload.location||""),p_target_amount:payload.targetAmount==null?null:Number(payload.targetAmount)});
+    return rows?.[0]||{};
+  }
+  if (path === "/internal/help-requests/vote") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const rows=await dataApiRequest(env,"rpc/toggle_help_request_vote","POST",{p_user_id:user.id,p_request_id:String(payload.requestId||"")});
+    return rows?.[0]||{};
+  }
+  if (path === "/internal/help-requests/comment") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const rows=await dataApiRequest(env,"rpc/create_help_request_comment","POST",{p_user_id:user.id,p_request_id:String(payload.requestId||""),p_body:String(payload.body||"")});
+    return rows?.[0]||{};
+  }
+
+  if (path === "/internal/admin/help-request-comments/list") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash);
+    if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const q=new URLSearchParams({select:"id,request_id,body,is_hidden,created_at,users(display_name)",order:"created_at.desc",limit:"100"});
+    return {comments:await dataApiRequest(env,"help_request_comments?"+q.toString())||[]};
+  }
+  if (path === "/internal/admin/help-requests/status") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const rows=await dataApiRequest(env,"rpc/transition_help_request","POST",{p_admin_user_id:user.id,p_request_id:String(payload.requestId||""),p_action:String(payload.action||""),p_reason:payload.reason||null});
+    return rows?.[0]||{};
+  }
+
+  if (path === "/internal/admin/help-request-comments/status") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash);
+    if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const result=await dataApiRequest(env,"rpc/moderate_help_request_comment","POST",{
+      p_admin_user_id:user.id,p_comment_id:String(payload.commentId||""),p_hidden:payload.hidden!==false
+    });
+    return {hidden:result===true||result?.[0]===true};
+  }
+  if (path === "/internal/goods-donations/mine") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const q=new URLSearchParams({select:"id,title,category,quantity,location,status,moderation_reason,created_at",user_id:"eq."+user.id,order:"created_at.desc",limit:"100"});
+    return {donations:await dataApiRequest(env,"goods_donations?"+q.toString())||[]};
+  }
+  if (path === "/internal/admin/goods-donations/list") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const q=new URLSearchParams({select:"id,title,category,quantity,location,status,moderation_reason,created_at,users(display_name,email)",order:"created_at.desc",limit:"100"});
+    return {donations:await dataApiRequest(env,"goods_donations?"+q.toString())||[]};
+  }
+  if (path === "/internal/goods-donations/create") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user) throw new HttpError(401,"Sesi tidak valid.");
+    const rows=await dataApiRequest(env,"rpc/create_goods_donation","POST",{p_user_id:user.id,p_title:String(payload.title||""),p_category:String(payload.category||"Umum"),p_quantity:String(payload.quantity||""),p_description:String(payload.description||""),p_location:String(payload.location||""),p_contact_note:payload.contactNote||null,p_is_anonymous:payload.anonymous===true});
+    return rows?.[0]||{};
+  }
+  if (path === "/internal/admin/goods-donations/status") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const rows=await dataApiRequest(env,"rpc/transition_goods_donation","POST",{p_admin_user_id:user.id,p_goods_donation_id:String(payload.donationId||""),p_action:String(payload.action||""),p_reason:payload.reason||null});
+    return rows?.[0]||{};
+  }
+  if (path === "/internal/admin/campaign-updates/create") {
+    const user=await loadDatabaseSession(env,payload?.sessionHash); if(!user||user.role!=="admin") throw new HttpError(user?403:401,"Akses pengelola diperlukan.");
+    const rows=await dataApiRequest(env,"rpc/create_campaign_update","POST",{p_admin_user_id:user.id,p_campaign_id:String(payload.campaignId||""),p_title:String(payload.title||""),p_body:String(payload.body||"")});
+    return rows?.[0]||{};
   }
   if (path === "/internal/donations") {
     const user = await loadDatabaseSession(env,payload?.sessionHash);
@@ -467,6 +576,50 @@ async function home(request, env, user) {
   return html(layout("Bantu Sesama",content,user));
 }
 
+
+function helpRequestTypeLabel(type) { return ({GOODS:"Kebutuhan barang",FINANCIAL:"Bantuan dana",SERVICE:"Layanan/jasa"})[type]||"Permintaan bantuan"; }
+function helpRequestStatusLabel(status) { return ({PENDING_REVIEW:"Menunggu verifikasi",APPROVED:"Disetujui",REJECTED:"Ditolak",FULFILLED:"Terpenuhi",CLOSED:"Ditutup"})[status]||status; }
+function goodsDonationStatusLabel(status) { return ({PENDING_REVIEW:"Menunggu verifikasi",AVAILABLE:"Tersedia",ALLOCATED:"Sedang disalurkan",FULFILLED:"Tersalurkan",REJECTED:"Ditolak",CLOSED:"Ditutup"})[status]||status; }
+function helpRequestCard(item) {
+  const amount=item.request_type==="FINANCIAL"?'<p class="muted">Target: <strong>'+money(item.target_amount)+'</strong></p>':'<p class="muted">Jumlah: '+esc(item.quantity||"-")+'</p>';
+  return '<article class="card"><div class="card-body"><span class="label">'+esc(item.category)+' · '+esc(helpRequestTypeLabel(item.request_type))+'</span><h3>'+esc(item.title)+'</h3><p class="muted">'+esc(item.description).slice(0,240)+'</p>'+amount+'<p class="muted">Lokasi: '+esc(item.location)+'</p><div class="stats"><span>♥ '+esc(item.votes_count||0)+' dukungan</span><span>'+esc(item.comments_count||0)+' komentar</span></div><a class="btn" href="/bantuan/'+encodeURIComponent(item.id)+'">Lihat permintaan</a></div></article>';
+}
+async function helpRequestsPage(env,user) {
+  const data=await neonRequest(env,"/public/help-requests",null,"GET"),items=data.requests||[];
+  const cards=items.length?'<div class="grid">'+items.map(helpRequestCard).join("")+'</div>':'<div class="empty"><strong>Belum ada permintaan bantuan</strong><p class="muted">Permintaan akan tampil setelah diverifikasi Admin.</p></div>';
+  const actions=user?'<div class="actions"><a class="btn" href="/bantuan/ajukan">Ajukan permintaan bantuan</a><a class="pill" href="/akun/permintaan-bantuan">Permintaan saya</a></div>':'<p><a class="btn" href="/login">Masuk untuk mengajukan bantuan</a></p>';
+  return html(layout("Permintaan Bantuan",'<section class="section"><span class="eyebrow">GOTONG ROYONG</span><h2>Permintaan bantuan masyarakat</h2><p class="muted">Daftar kebutuhan yang sudah melewati verifikasi Admin.</p>'+actions+cards+'</section>',user));
+}
+async function helpRequestCreatePage(user) {
+  const content='<section class="section"><span class="eyebrow">PENGAJUAN</span><h2>Ajukan permintaan bantuan</h2><p class="muted">Pengajuan akan ditinjau Admin sebelum ditampilkan ke publik.</p><div class="panel"><form class="form" method="post" action="/bantuan/ajukan"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul kebutuhan<input name="title" maxlength="180" required></label><label>Jenis bantuan<select name="request_type" required><option value="GOODS">Barang</option><option value="FINANCIAL">Dana</option><option value="SERVICE">Layanan/jasa</option></select></label><label>Kategori<input name="category" maxlength="80" value="Umum" required></label><label>Jumlah barang/jasa<input name="quantity" maxlength="120"></label><label>Target dana (Rp)<input name="target_amount" type="number" min="1000" max="1000000000"></label><label>Lokasi kebutuhan<input name="location" maxlength="180" required></label><label>Penjelasan<textarea name="description" rows="6" maxlength="10000" required></textarea></label><button class="btn" type="submit">Kirim untuk verifikasi</button></form></div></section>';
+  return html(layout("Ajukan Bantuan",content,user));
+}
+async function helpRequestDetailPage(env,user,id) {
+  const result=await neonRequest(env,"/public/help-requests/"+encodeURIComponent(id),null,"GET"),item=result.request;
+  if(!item)return pageError("Permintaan tidak tersedia","Permintaan ini belum disetujui atau tidak ditemukan.",404);
+  const data=await neonRequest(env,"/public/help-requests/"+encodeURIComponent(id)+"/comments",null,"GET"),comments=data.comments||[];
+  const commentRows=comments.length?comments.map(c=>'<div class="row"><div><strong>'+esc(c.users?.display_name||"Anggota")+'</strong><p class="muted">'+esc(c.body)+'</p></div></div>').join(""):'<p class="muted">Belum ada komentar.</p>';
+  const vote=user?'<form method="post" action="/bantuan/vote"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="request_id" value="'+esc(item.id)+'"><button class="pill" type="submit">♥ Beri dukungan</button></form>':'<a class="pill" href="/login">Masuk untuk mendukung</a>';
+  const comment=user?'<form method="post" action="/bantuan/komentar" class="form"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="request_id" value="'+esc(item.id)+'"><label>Tulis komentar<textarea name="body" rows="3" maxlength="1500" required></textarea></label><button class="btn" type="submit">Kirim komentar</button></form>':'<p class="muted">Masuk untuk menulis komentar.</p>';
+  const amount=item.request_type==="FINANCIAL"?'<p><strong>Target: '+money(item.target_amount)+'</strong></p>':'<p>Jumlah: '+esc(item.quantity||"-")+'</p>';
+  return html(layout(item.title,'<section class="section"><span class="eyebrow">'+esc(item.category)+' · '+esc(helpRequestTypeLabel(item.request_type))+'</span><h2>'+esc(item.title)+'</h2><div class="panel"><p class="muted">Diajukan oleh '+esc(item.requester_name||"Anggota")+'</p>'+amount+'<p>Lokasi: '+esc(item.location)+'</p><p>'+esc(item.description)+'</p><div class="actions">'+vote+'<span class="muted">♥ '+esc(item.votes_count||0)+' dukungan</span></div></div><div class="section"><h2>Komentar</h2>'+commentRows+comment+'</div></section>',user));
+}
+async function myHelpRequestsPage(env,user) {
+  const data=await neonRequest(env,"/internal/help-requests/mine",{sessionHash:user.token_hash});
+  const rows=(data.requests||[]).map(item=>'<div class="row"><div><strong>'+esc(item.title)+'</strong><p class="muted">'+esc(helpRequestTypeLabel(item.request_type))+' · '+esc(item.location)+'</p>'+(item.moderation_reason?'<p class="muted">Catatan Admin: '+esc(item.moderation_reason)+'</p>':'')+'</div><strong>'+esc(helpRequestStatusLabel(item.status))+'</strong></div>').join("");
+  return html(layout("Permintaan Saya",'<section class="section"><h2>Permintaan bantuan saya</h2><p><a class="btn" href="/bantuan/ajukan">Ajukan baru</a></p>'+(rows||'<div class="empty">Belum ada pengajuan bantuan.</div>')+'</section>',user));
+}
+function goodsDonationCard(item) { return '<article class="card"><div class="card-body"><span class="label">'+esc(item.category)+'</span><h3>'+esc(item.title)+'</h3><p>'+esc(item.description).slice(0,220)+'</p><p class="muted">Jumlah: '+esc(item.quantity)+' · Lokasi: '+esc(item.location)+'</p><p class="muted">Donatur: '+esc(item.donor_name)+'</p><span class="label">'+esc(goodsDonationStatusLabel(item.status))+'</span></div></article>'; }
+async function goodsDonationsPage(env,user) {
+  const data=await neonRequest(env,"/public/goods-donations",null,"GET"),items=data.donations||[];
+  const cards=items.length?'<div class="grid">'+items.map(goodsDonationCard).join("")+'</div>':'<div class="empty"><strong>Belum ada donasi barang tersedia</strong><p class="muted">Donasi barang akan tampil setelah diverifikasi.</p></div>';
+  const cta=user?'<a class="btn" href="/donasi-barang/ajukan">Tawarkan donasi barang</a>':'<a class="btn" href="/login">Masuk untuk berdonasi barang</a>';
+  return html(layout("Donasi Barang",'<section class="section"><span class="eyebrow">BERBAGI KEBUTUHAN</span><h2>Donasi barang</h2><p class="muted">Penawaran barang yang sudah diperiksa Admin.</p><div class="actions">'+cta+'</div>'+cards+'</section>',user));
+}
+async function goodsDonationCreatePage(user) {
+  const content='<section class="section"><span class="eyebrow">PENGAJUAN DONASI</span><h2>Tawarkan donasi barang</h2><div class="panel"><form class="form" method="post" action="/donasi-barang/ajukan"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Nama barang<input name="title" maxlength="180" required></label><label>Kategori<input name="category" maxlength="80" value="Umum" required></label><label>Jumlah/kondisi<input name="quantity" maxlength="120" required></label><label>Lokasi barang<input name="location" maxlength="180" required></label><label>Deskripsi<textarea name="description" rows="5" maxlength="10000" required></textarea></label><label>Catatan kontak<input name="contact_note" maxlength="300"></label><label><input type="checkbox" name="anonymous" value="1"> Sembunyikan nama</label><button class="btn" type="submit">Kirim penawaran</button></form></div></section>';
+  return html(layout("Tawarkan Donasi Barang",content,user));
+}
 async function walletPage(env,user) {
   const result = await neonRequest(env, "/internal/wallet", { sessionHash:user.token_hash });
   const transactions = result.transactions || [];
@@ -478,9 +631,43 @@ async function walletPage(env,user) {
 async function adminPage(env,user) {
   if (user.role !== "admin") throw new HttpError(403,"Akses pengelola diperlukan.");
   const data = await neonRequest(env, "/internal/admin/campaigns/list", { sessionHash:user.token_hash });
+
+  const [helpData,goodsData,commentData]=await Promise.all([
+    neonRequest(env,"/internal/admin/help-requests/list",{sessionHash:user.token_hash}),
+    neonRequest(env,"/internal/admin/goods-donations/list",{sessionHash:user.token_hash}),
+    neonRequest(env,"/internal/admin/help-request-comments/list",{sessionHash:user.token_hash})
+  ]);
+  const helpRows=(helpData.requests||[]).map(item=>{
+    const a=[];
+    if(item.status==="PENDING_REVIEW"){
+      a.push('<form method="post" action="/admin/permintaan-bantuan/status" class="inline-form"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="request_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="approve"><button class="pill">Setujui</button></form>');
+      a.push('<form method="post" action="/admin/permintaan-bantuan/status" class="inline-form"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="request_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="reject"><input name="reason" placeholder="Alasan" required><button class="pill">Tolak</button></form>');
+    }
+    if(item.status==="APPROVED")a.push('<form method="post" action="/admin/permintaan-bantuan/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="request_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="fulfill"><button class="pill">Tandai terpenuhi</button></form>');
+    return '<div class="campaign-row"><div><strong>'+esc(item.title)+'</strong><div class="muted">'+esc(item.request_type)+' · '+esc(item.category)+' · '+esc(item.users?.display_name||"Member")+'</div><span class="label">'+esc(helpRequestStatusLabel(item.status))+'</span></div><div class="row-actions">'+a.join("")+'</div></div>';
+  }).join("");
+  const goodsRows=(goodsData.donations||[]).map(item=>{
+    const a=[];
+    if(item.status==="PENDING_REVIEW"){
+      a.push('<form method="post" action="/admin/donasi-barang/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="donation_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="approve"><button class="pill">Setujui</button></form>');
+      a.push('<form method="post" action="/admin/donasi-barang/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="donation_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="reject"><input name="reason" placeholder="Alasan" required><button class="pill">Tolak</button></form>');
+    }
+    if(item.status==="AVAILABLE")a.push('<form method="post" action="/admin/donasi-barang/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="donation_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="allocate"><button class="pill">Mulai salurkan</button></form>');
+    if(item.status==="ALLOCATED")a.push('<form method="post" action="/admin/donasi-barang/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="donation_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="fulfill"><button class="pill">Tandai tersalurkan</button></form>');
+    return '<div class="campaign-row"><div><strong>'+esc(item.title)+'</strong><div class="muted">'+esc(item.quantity)+' · '+esc(item.location)+' · '+esc(item.users?.display_name||"Member")+'</div><span class="label">'+esc(goodsDonationStatusLabel(item.status))+'</span></div><div class="row-actions">'+a.join("")+'</div></div>';
+  }).join("");
+
+  const commentRows=(commentData.comments||[]).map(item=>{
+    const action=item.is_hidden?"restore":"hide",label=item.is_hidden?"Pulihkan":"Sembunyikan";
+    return '<div class="campaign-row"><div><strong>'+esc(item.users?.display_name||"Member")+'</strong><p class="muted">'+esc(item.body)+'</p><span class="label">'+(item.is_hidden?"Disembunyikan":"Tampil")+'</span></div><form method="post" action="/admin/komentar-bantuan/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="comment_id" value="'+esc(item.id)+'"><input type="hidden" name="action" value="'+action+'"><button class="pill">'+label+'</button></form></div>';
+  }).join("");
+  const commentSection='<section class="section"><span class="eyebrow">MODERASI KOMUNITAS</span><h2>Komentar bantuan</h2><div class="panel">'+(commentRows||'<p class="muted">Belum ada komentar.</p>')+'</div></section>';
+  const helpSection='<section class="section"><span class="eyebrow">MODERASI MASYARAKAT</span><h2>Permintaan bantuan</h2><div class="panel">'+(helpRows||'<p class="muted">Belum ada permintaan bantuan.</p>')+'</div></section>';
+  const goodsSection='<section class="section"><span class="eyebrow">DONASI NON-TUNAI</span><h2>Penawaran donasi barang</h2><div class="panel">'+(goodsRows||'<p class="muted">Belum ada penawaran barang.</p>')+'</div></section>';
   const actionForm = (campaign, action, label, extra = "") =>
     '<form class="inline-form" method="post" action="/admin/campaigns/status"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_id" value="'+esc(campaign.id)+'"><input type="hidden" name="action" value="'+esc(action)+'">'+extra+'<button class="pill" type="submit">'+esc(label)+'</button></form>';
   const list = (data.campaigns||[]).map(c=>{
+    const updateForm=!c.is_simulation && ["ACTIVE","PAUSED"].includes(c.status) ? '<details><summary class="pill">Tambah pembaruan cerita</summary><form method="post" action="/admin/campaign-updates" class="form"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><input type="hidden" name="campaign_id" value="'+esc(c.id)+'"><label>Judul update<input name="title" maxlength="180" required></label><label>Isi pembaruan<textarea name="body" rows="4" maxlength="10000" required></textarea></label><button class="pill" type="submit">Terbitkan update</button></form></details>' : '';
     const actions=[];
     if(c.status==="DRAFT") actions.push(actionForm(c,"submit","Ajukan review"));
     if(c.status==="PENDING_REVIEW") {
@@ -496,10 +683,10 @@ async function adminPage(env,user) {
       actions.push(actionForm(c,"close","Tutup"));
     }
     const rejection=c.rejection_reason?'<div class="muted">Alasan: '+esc(c.rejection_reason)+'</div>':'';
-    return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong>'+(c.is_simulation?' <span class="simulation-tag">SIMULASI</span>':'')+'<div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+'</div></div>';
+    return '<div class="campaign-row"><div class="campaign-meta"><strong>'+esc(c.title)+'</strong>'+(c.is_simulation?' <span class="simulation-tag">SIMULASI</span>':'')+'<div class="muted">'+money(c.collected_amount)+' dari '+money(c.target_amount)+'</div><span class="label">'+esc(c.status)+'</span>'+rejection+'</div><div class="row-actions">'+actions.join("")+updateForm+'</div></div>';
   }).join("");
   const content = '<section class="section"><span class="eyebrow">PANEL ADMINISTRASI</span><h2>Kelola kampanye</h2><p class="muted">Alur: Draft → Review → Disetujui atau Ditolak. Kampanye aktif dapat dijeda atau ditutup.</p><div class="grid"><section class="panel"><h2>Buat kampanye</h2><form class="form" method="post" action="/admin/campaigns"><input type="hidden" name="csrf" value="'+esc(user.csrf_token)+'"><label>Judul<input name="title" maxlength="180" required></label><label>Ringkasan<input name="summary" maxlength="300" required></label><label>Kategori<input name="category" maxlength="80" value="Umum"></label><label>Deskripsi<textarea name="description" rows="5" required></textarea></label><label>Target donasi (Rp)<input name="target_amount" type="number" min="1000" required></label><button class="btn" type="submit">Simpan draft</button></form></section><section class="panel"><h2>Daftar kampanye</h2>'+(list||'<p class="muted">Belum ada kampanye.</p>')+'</section></div></section>';
-  return html(layout("Panel Admin",content,user));
+  return html(layout("Panel Admin",content+helpSection+goodsSection+commentSection,user));
 }
 
 async function campaignPage(env, request, user, slug) {
@@ -560,6 +747,54 @@ async function handlePost(request, env, path, user) {
     return redirect("/admin",[["set-cookie","dk_flash="+encodeURIComponent("Status kampanye berhasil diperbarui.")+"; Path=/; Max-Age=30; Secure; SameSite=Lax"]]);
   }
 
+
+  if(path==="/bantuan/ajukan"){
+    requireDB(env);const current=user||await requireUser(request,env);await verifyCsrf(request,current);const f=await formData(request);
+    const title=String(f.get("title")||"").trim(),type=String(f.get("request_type")||"").trim().toUpperCase(),category=String(f.get("category")||"Umum").trim(),quantity=String(f.get("quantity")||"").trim(),location=String(f.get("location")||"").trim(),description=String(f.get("description")||"").trim(),raw=String(f.get("target_amount")||"").trim(),target=raw===""?null:Number(raw);
+    if(!title||!["GOODS","FINANCIAL","SERVICE"].includes(type)||!category||!location||!description||(type==="FINANCIAL"&&(!Number.isSafeInteger(target)||target<1000||target>1000000000))||(type!=="FINANCIAL"&&!quantity))throw new HttpError(400,"Periksa jenis bantuan, jumlah/target, lokasi, dan penjelasan.");
+    await neonRequest(env,"/internal/help-requests/create",{sessionHash:current.token_hash,title,requestType:type,category,quantity,location,description,targetAmount:type==="FINANCIAL"?target:null});
+    return redirect("/akun/permintaan-bantuan");
+  }
+  if(path==="/bantuan/vote"||path==="/bantuan/komentar"){
+    requireDB(env);const current=user||await requireUser(request,env);await verifyCsrf(request,current);const f=await formData(request),requestId=String(f.get("request_id")||"").trim();
+    if(!/^[0-9a-f-]{36}$/i.test(requestId))throw new HttpError(400,"ID permintaan tidak valid.");
+    if(path==="/bantuan/vote")await neonRequest(env,"/internal/help-requests/vote",{sessionHash:current.token_hash,requestId});
+    else {const body=String(f.get("body")||"").trim();if(!body||body.length>1500)throw new HttpError(400,"Komentar tidak valid.");await neonRequest(env,"/internal/help-requests/comment",{sessionHash:current.token_hash,requestId,body});}
+    return redirect("/bantuan/"+encodeURIComponent(requestId));
+  }
+  if(path==="/donasi-barang/ajukan"){
+    requireDB(env);const current=user||await requireUser(request,env);await verifyCsrf(request,current);const f=await formData(request);
+    const title=String(f.get("title")||"").trim(),category=String(f.get("category")||"Umum").trim(),quantity=String(f.get("quantity")||"").trim(),description=String(f.get("description")||"").trim(),location=String(f.get("location")||"").trim(),contactNote=String(f.get("contact_note")||"").trim().slice(0,300),anonymous=f.get("anonymous")==="1";
+    if(!title||!quantity||!description||!location)throw new HttpError(400,"Lengkapi nama barang, jumlah, lokasi, dan deskripsi.");
+    await neonRequest(env,"/internal/goods-donations/create",{sessionHash:current.token_hash,title,category,quantity,description,location,contactNote,anonymous});
+    return redirect("/akun/donasi-barang");
+  }
+  if(path==="/admin/permintaan-bantuan/status"||path==="/admin/donasi-barang/status"){
+    requireDB(env);const current=user||await requireUser(request,env);if(current.role!=="admin")throw new HttpError(403,"Akses pengelola diperlukan.");await verifyCsrf(request,current);const f=await formData(request),action=String(f.get("action")||"").trim().toLowerCase(),reason=String(f.get("reason")||"").trim().slice(0,1000);
+    if(path==="/admin/permintaan-bantuan/status"){
+      const requestId=String(f.get("request_id")||"").trim();if(!/^[0-9a-f-]{36}$/i.test(requestId)||!["approve","reject","fulfill","close"].includes(action))throw new HttpError(400,"Tindakan permintaan tidak valid.");if(action==="reject"&&!reason)throw new HttpError(400,"Alasan penolakan wajib diisi.");
+      await neonRequest(env,"/internal/admin/help-requests/status",{sessionHash:current.token_hash,requestId,action,reason});
+    }else{
+      const donationId=String(f.get("donation_id")||"").trim();if(!/^[0-9a-f-]{36}$/i.test(donationId)||!["approve","reject","allocate","fulfill","close"].includes(action))throw new HttpError(400,"Tindakan donasi barang tidak valid.");if(action==="reject"&&!reason)throw new HttpError(400,"Alasan penolakan wajib diisi.");
+      await neonRequest(env,"/internal/admin/goods-donations/status",{sessionHash:current.token_hash,donationId,action,reason});
+    }
+    return redirect("/admin");
+  }
+
+  if(path==="/admin/komentar-bantuan/status"){
+    requireDB(env);const current=user||await requireUser(request,env);if(current.role!=="admin")throw new HttpError(403,"Akses pengelola diperlukan.");await verifyCsrf(request,current);
+    const f=await formData(request),commentId=String(f.get("comment_id")||"").trim(),action=String(f.get("action")||"");
+    if(!/^[0-9a-f-]{36}$/i.test(commentId)||!["hide","restore"].includes(action))throw new HttpError(400,"Tindakan komentar tidak valid.");
+    await neonRequest(env,"/internal/admin/help-request-comments/status",{sessionHash:current.token_hash,commentId,hidden:action==="hide"});
+    return redirect("/admin");
+  }
+  if(path==="/admin/campaign-updates"){
+    requireDB(env);const current=user||await requireUser(request,env);if(current.role!=="admin")throw new HttpError(403,"Akses pengelola diperlukan.");await verifyCsrf(request,current);const f=await formData(request);
+    const campaignId=String(f.get("campaign_id")||"").trim(),title=String(f.get("title")||"").trim(),body=String(f.get("body")||"").trim();
+    if(!/^[0-9a-f-]{36}$/i.test(campaignId)||!title||title.length>180||!body||body.length>10000)throw new HttpError(400,"Judul dan isi update kampanye wajib diisi.");
+    await neonRequest(env,"/internal/admin/campaign-updates/create",{sessionHash:current.token_hash,campaignId,title,body});
+    return redirect("/admin");
+  }
   if (path === "/topup") throw new HttpError(503,"Top up QRIS menunggu integrasi Dipayuk merchant yang sudah diverifikasi.");
   throw new HttpError(404,"Halaman tidak ditemukan.");
 }
@@ -583,6 +818,24 @@ async function apiRoute(request, env, path) {
   }
   if (path === "/api/campaigns" && request.method === "GET") {
     return json(await neonRequest(env, "/public/campaigns", null, "GET"));
+  }
+
+  if(path==="/api/help-requests"&&request.method==="GET") return json(await neonRequest(env,"/public/help-requests",null,"GET"));
+  if(path==="/api/goods-donations"&&request.method==="GET") return json(await neonRequest(env,"/public/goods-donations",null,"GET"));
+  if(path.startsWith("/api/campaigns/")&&(path.endsWith("/updates")||path.endsWith("/donors"))&&request.method==="GET"){
+    const kind=path.endsWith("/updates")?"updates":"donors";
+    const suffix=kind==="updates"?"/updates":"/donors";
+    const slug=path.slice("/api/campaigns/".length,-suffix.length);
+    return json(await neonRequest(env,"/public/campaigns/"+encodeURIComponent(decodeURIComponent(slug))+suffix,null,"GET"));
+  }
+
+  if(path==="/api/help-requests"&&request.method==="GET") return json(await neonRequest(env,"/public/help-requests",null,"GET"));
+  if(path==="/api/goods-donations"&&request.method==="GET") return json(await neonRequest(env,"/public/goods-donations",null,"GET"));
+  if(path.startsWith("/api/campaigns/")&&(path.endsWith("/updates")||path.endsWith("/donors"))&&request.method==="GET"){
+    const kind=path.endsWith("/updates")?"updates":"donors";
+    const suffix=kind==="updates"?"/updates":"/donors";
+    const slug=path.slice("/api/campaigns/".length,-suffix.length);
+    return json(await neonRequest(env,"/public/campaigns/"+encodeURIComponent(decodeURIComponent(slug))+suffix,null,"GET"));
   }
   const campaignMatch = path.match(/^\/api\/campaigns\/([^/]+)$/);
   if (campaignMatch && request.method === "GET") {
@@ -712,6 +965,20 @@ async function route(request,env) {
   if(path==="/admin"&&request.method==="GET"){
     if(!user)return redirect("/login");
     return adminPage(env,user);
+  }
+
+  if(path==="/bantuan"&&request.method==="GET")return helpRequestsPage(env,user);
+  if(path==="/bantuan/ajukan"&&request.method==="GET"){if(!user)return redirect("/login");return helpRequestCreatePage(user);}
+  if(path==="/akun/permintaan-bantuan"&&request.method==="GET"){if(!user)return redirect("/login");return myHelpRequestsPage(env,user);}
+  const helpId=path.startsWith("/bantuan/")?path.slice("/bantuan/".length):"";
+  if(/^[0-9a-f-]{36}$/i.test(helpId)&&request.method==="GET")return helpRequestDetailPage(env,user,helpId);
+  if(path==="/donasi-barang"&&request.method==="GET")return goodsDonationsPage(env,user);
+  if(path==="/donasi-barang/ajukan"&&request.method==="GET"){if(!user)return redirect("/login");return goodsDonationCreatePage(user);}
+  if(path==="/akun/donasi-barang"&&request.method==="GET"){
+    if(!user)return redirect("/login");
+    const own=await neonRequest(env,"/internal/goods-donations/mine",{sessionHash:user.token_hash});
+    const rows=(own.donations||[]).map(item=>'<div class="row"><div><strong>'+esc(item.title)+'</strong><div class="muted">'+esc(item.quantity)+' · '+esc(item.location)+'</div>'+(item.moderation_reason?'<div class="muted">Catatan Admin: '+esc(item.moderation_reason)+'</div>':'')+'</div><strong>'+esc(goodsDonationStatusLabel(item.status))+'</strong></div>').join("");
+    return html(layout("Donasi Barang Saya",'<section class="section"><h2>Donasi barang saya</h2><p><a class="btn" href="/donasi-barang/ajukan">Tawarkan barang</a></p>'+(rows||'<div class="empty">Belum ada penawaran barang.</div>')+'</section>',user));
   }
   if(path.startsWith("/campaign/")&&request.method==="GET")return campaignPage(env,request,user,decodeURIComponent(path.slice(10)));
   if(path==="/favicon.ico")return new Response(null,{status:204,headers:headersBase});

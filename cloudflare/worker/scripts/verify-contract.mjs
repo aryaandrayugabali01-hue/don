@@ -8,14 +8,16 @@ const worker=resolve(here,'..');
 const root=resolve(worker,'../..');
 const publicDir=join(worker,'public');
 const read=path=>readFile(path,'utf8');
-const [source,ui,sql,grants,roles,configText,builder]=await Promise.all([
+const [source,ui,sql,grants,roles,configText,builder,helpSql,goodsSql]=await Promise.all([
  read(join(worker,'src/index.js')),
  read(join(publicDir,'app.js')),
  read(join(root,'cloudflare/migrations-neon/0006_simulation_campaigns.sql')),
  read(join(root,'cloudflare/migrations-neon/0002_data_api_permissions.sql')),
  read(join(root,'cloudflare/migrations-neon/0005_admin_only_roles.sql')),
  read(join(root,'cloudflare/wrangler.jsonc')),
- read(join(worker,'scripts/prepare-assets.mjs'))
+ read(join(worker,'scripts/prepare-assets.mjs')),
+ read(join(root,'cloudflare/migrations-neon/0007_help_requests.sql')),
+ read(join(root,'cloudflare/migrations-neon/0008_goods_and_campaign_updates.sql'))
 ]);
 const config=JSON.parse(configText);
 const pages=[
@@ -71,7 +73,24 @@ const checks={
  topupStillDisabled:ui.includes('Top-up Dipayuk belum aktif')&&ui.includes("setText(headings[0], 'Top-up belum aktif')")&&source.includes('Webhook Dipayuk belum diaktifkan'),
  receiptIsVerified:ui.includes("api('/api/donations/' + encodeURIComponent(id))"),
  onlyMemberAndAdminRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!ui.toLowerCase().includes('owner'),
- googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback')
+ googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback'),
+  peduliHelpRequestsSchema:helpSql.includes('CREATE TABLE IF NOT EXISTS public.help_requests')&&helpSql.includes('CREATE TABLE IF NOT EXISTS public.help_request_comments')&&helpSql.includes('toggle_help_request_vote'),
+  peduliVotesAreUnique:helpSql.includes('PRIMARY KEY (request_id, user_id)'),
+  helpRequestsRequireModeration:helpSql.includes("DEFAULT 'PENDING_REVIEW'")&&helpSql.includes("next_status := 'APPROVED'")&&helpSql.includes("next_status := 'REJECTED'"),
+  helpRequestAuditTrail:helpSql.includes("HELP_REQUEST_SUBMITTED")&&helpSql.includes("HELP_REQUEST_'||upper(action_name)"),
+  goodsDonationsLifecycle:goodsSql.includes('CREATE TABLE IF NOT EXISTS public.goods_donations')&&goodsSql.includes("next_status:='AVAILABLE'")&&goodsSql.includes("next_status:='ALLOCATED'")&&goodsSql.includes("next_status:='FULFILLED'"),
+  campaignStoryUpdates:goodsSql.includes('CREATE TABLE IF NOT EXISTS public.campaign_updates')&&goodsSql.includes('public.public_campaign_updates'),
+  campaignUpdatesExcludeSimulation:goodsSql.includes('c.is_simulation=false')&&goodsSql.includes('c.status=\'ACTIVE\''),
+  adminOnlyNewRoutines:helpSql.includes('TO donasikita_service')&&goodsSql.includes('TO donasikita_service')&&helpSql.includes('FROM PUBLIC, anonymous, authenticated')&&goodsSql.includes('FROM PUBLIC,anonymous,authenticated'),
+  workerHelpAndGoodsRoutes:source.includes('path==="/bantuan"')&&source.includes('path==="/donasi-barang"')&&source.includes('/admin/permintaan-bantuan/status')&&source.includes('/admin/donasi-barang/status'),
+  workerAdminCommentModeration:source.includes('/admin/komentar-bantuan/status')&&source.includes('moderate_help_request_comment'),
+  workerCampaignUpdateAdmin:source.includes('/admin/campaign-updates')&&source.includes('rpc/create_campaign_update'),
+  workerCsrfForCommunityForms:source.includes('path==="/bantuan/ajukan"')&&source.includes('await verifyCsrf(request,current)'),
+  frontendRealDonors:ui.includes('/donors')&&ui.includes('renderDonorSections')&&ui.includes('Donatur anonim'),
+  frontendCampaignUpdates:ui.includes('/updates')&&ui.includes('renderCampaignUpdates'),
+  memberCommunityLinks:ui.includes('Permintaan Bantuan Saya')&&ui.includes('Donasi Barang Saya'),
+  helpAndGoodsUseExistingRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!source.toLowerCase().includes('owner')
 };
+
 for(const [name,ok] of Object.entries(checks))assert.equal(ok,true,'Integration check failed: '+name);
 console.log('DonasiKita integration checks passed: '+Object.keys(checks).length+'/'+Object.keys(checks).length);
