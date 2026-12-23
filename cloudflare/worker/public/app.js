@@ -256,6 +256,54 @@
     }
   }
 
+
+  function renderDonorSections(main, donors) {
+    const sections = [
+      ['Donatur', donors || [], false],
+      ['Doa Donatur', (donors || []).filter(item => String(item.message || '').trim()), true]
+    ];
+    for (const [headingText, items, messagesOnly] of sections) {
+      const heading = $$('h2', main).find(node => node.textContent.trim() === headingText);
+      if (!heading || !heading.parentElement) continue;
+      const section = heading.parentElement;
+      const rows = items.map(item => {
+        const row = element('div', 'flex justify-between items-start gap-3 py-3 border-b border-gray-100');
+        const details = element('div', 'min-w-0');
+        const name = item.is_anonymous || !item.donor_name ? 'Donatur anonim' : item.donor_name;
+        details.append(element('strong', 'text-sm text-gray-800', messagesOnly ? name : name));
+        if (messagesOnly) details.append(element('p', 'text-sm text-gray-600 mt-1', item.message));
+        else details.append(element('p', 'text-xs text-gray-500 mt-1', new Date(item.created_at).toLocaleString('id-ID')));
+        row.append(details);
+        if (!messagesOnly) row.append(element('strong', 'text-sm text-lime-700', money(item.amount)));
+        return row;
+      });
+      const note = element('p', 'text-sm text-gray-500 py-4',
+        rows.length ? '' : (messagesOnly ? 'Belum ada doa atau pesan dari donatur.' : 'Belum ada donasi terkonfirmasi.'));
+      section.replaceChildren(heading);
+      if (rows.length) rows.forEach(row => section.append(row));
+      else section.append(note);
+    }
+  }
+
+  function renderCampaignUpdates(main, updates) {
+    const section = element('section', 'my-8 rounded-xl bg-white p-5');
+    section.append(element('h2', 'text-lg font-bold text-gray-800 mb-4', 'Pembaruan kampanye'));
+    if (!updates || !updates.length) {
+      section.append(element('p', 'text-sm text-gray-500', 'Belum ada pembaruan dari pengelola kampanye.'));
+    } else {
+      updates.forEach(update => {
+        const item = element('article', 'border-b border-gray-100 py-4');
+        item.append(
+          element('h3', 'font-semibold text-gray-800', update.title),
+          element('p', 'text-sm text-gray-600 whitespace-pre-line mt-2', update.body),
+          element('p', 'text-xs text-gray-400 mt-2', (update.author_name || 'Admin') + ' · ' + new Date(update.created_at).toLocaleString('id-ID'))
+        );
+        section.append(item);
+      });
+    }
+    const mainNode = $('main', document);
+    if (mainNode) mainNode.append(section);
+  }
   async function campaignDetail(main, story = false) {
     const segments = path.split('/').filter(Boolean);
     const slug = segments[0] === 'campaign' ? decodeURIComponent(segments[1] || '') : query.get('slug') || '';
@@ -265,7 +313,21 @@
       return;
     }
     updateCampaignDetail(main, campaign, story);
-    if (!story) hideUnverifiedDonorSections(main);
+    if (!story) {
+      try {
+        const result = await api('/api/campaigns/' + encodeURIComponent(campaign.slug) + '/donors');
+        renderDonorSections(main, result.donors || []);
+      } catch (_) {
+        renderDonorSections(main, []);
+      }
+    } else {
+      try {
+        const result = await api('/api/campaigns/' + encodeURIComponent(campaign.slug) + '/updates');
+        renderCampaignUpdates(main, result.updates || []);
+      } catch (_) {
+        renderCampaignUpdates(main, []);
+      }
+    }
   }
 
   function loginPage(main, register = false) {
@@ -365,6 +427,12 @@
           adminLink.href = '/admin';
           firstPanel.append(adminLink);
         }
+        const helpLink = element('a', 'inline-flex bg-white text-lime-700 rounded-full px-4 py-2 text-sm font-semibold mt-3 mr-2', 'Permintaan Bantuan Saya');
+        helpLink.href = '/akun/permintaan-bantuan';
+        firstPanel.append(helpLink);
+        const goodsLink = element('a', 'inline-flex bg-white text-lime-700 rounded-full px-4 py-2 text-sm font-semibold mt-3', 'Donasi Barang Saya');
+        goodsLink.href = '/akun/donasi-barang';
+        firstPanel.append(goodsLink);
       }
     }
 
@@ -663,6 +731,17 @@
   async function run() {
     const main = $('main');
     if (!main) return;
+
+
+    const nav = $('header nav') || $('nav');
+    if (nav && !$$('a',nav).some(link => link.getAttribute('href') === '/bantuan')) {
+      const helpLink = element('a', 'text-sm font-semibold text-gray-700', 'Permintaan Bantuan');
+      helpLink.href = '/bantuan';
+      nav.append(helpLink);
+      const goodsLink = element('a', 'text-sm font-semibold text-gray-700', 'Donasi Barang');
+      goodsLink.href = '/donasi-barang';
+      nav.append(goodsLink);
+    }
 
     try {
       const session = await api('/api/session');
