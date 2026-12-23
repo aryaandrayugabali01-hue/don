@@ -73,9 +73,7 @@ const checks={
  topupStillDisabled:ui.includes('Top-up Dipayuk belum aktif')&&ui.includes("setText(headings[0], 'Top-up belum aktif')")&&source.includes('Webhook Dipayuk belum diaktifkan'),
  receiptIsVerified:ui.includes("api('/api/donations/' + encodeURIComponent(id))"),
  onlyMemberAndAdminRoles:roles.includes("CHECK (role IN ('member','admin'))")&&!ui.toLowerCase().includes('owner'),
- googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback')
-};
-
+ googleOAuthRemainsTheLogin:ui.includes('/auth/google')&&source.includes('/auth/google/callback'),
   peduliHelpRequestsSchema:helpSql.includes('CREATE TABLE IF NOT EXISTS public.help_requests')&&helpSql.includes('CREATE TABLE IF NOT EXISTS public.help_request_comments')&&helpSql.includes('toggle_help_request_vote'),
   peduliVotesAreUnique:helpSql.includes('PRIMARY KEY (request_id, user_id)'),
   helpRequestsRequireModeration:helpSql.includes("DEFAULT 'PENDING_REVIEW'")&&helpSql.includes("next_status := 'APPROVED'")&&helpSql.includes("next_status := 'REJECTED'"),
