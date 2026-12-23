@@ -788,6 +788,15 @@ async function apiRoute(request, env, path) {
   if (path === "/api/campaigns" && request.method === "GET") {
     return json(await neonRequest(env, "/public/campaigns", null, "GET"));
   }
+
+  if(path==="/api/help-requests"&&request.method==="GET") return json(await neonRequest(env,"/public/help-requests",null,"GET"));
+  if(path==="/api/goods-donations"&&request.method==="GET") return json(await neonRequest(env,"/public/goods-donations",null,"GET"));
+  if(path.startsWith("/api/campaigns/")&&(path.endsWith("/updates")||path.endsWith("/donors"))&&request.method==="GET"){
+    const kind=path.endsWith("/updates")?"updates":"donors";
+    const suffix=kind==="updates"?"/updates":"/donors";
+    const slug=path.slice("/api/campaigns/".length,-suffix.length);
+    return json(await neonRequest(env,"/public/campaigns/"+encodeURIComponent(decodeURIComponent(slug))+suffix,null,"GET"));
+  }
   const campaignMatch = path.match(/^\/api\/campaigns\/([^/]+)$/);
   if (campaignMatch && request.method === "GET") {
     const slug = decodeURIComponent(campaignMatch[1]);
