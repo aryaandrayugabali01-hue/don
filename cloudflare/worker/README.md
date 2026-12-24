@@ -32,3 +32,11 @@ Wrangler configuration is `cloudflare/wrangler.jsonc`; static assets are bound t
 The adapter in `public/app.js` runs inside each original ZIP page and updates only the relevant content nodes. Campaign cards are cloned from the ZIP's own card markup; the adapter does not replace `document.body`, inject a replacement site shell, or rewrite the informational pages. FAQ, About and Terms remain static ZIP content.
 
 The historical PHP application is not deployed by this package.
+
+## Production deployment
+
+The GitHub Actions workflow `.github/workflows/deploy-donasikita-worker.yml` builds the static pages from the root `DonasiKita-main.zip`, runs the integration contract checks, and deploys the Worker plus static assets to the existing `donasikita` script.
+
+Configure the repository Actions secret `CLOUDFLARE_API_TOKEN` with a Cloudflare API token that can edit Workers scripts and upload Worker assets for the account. The workflow is also available through manual `workflow_dispatch`; it runs automatically when the ZIP, Worker source/assets, Wrangler config, or deployment workflow changes on `main`.
+
+The workflow does not apply Neon migrations or change domain, database, or Worker bindings. Keep the current production Neon schema and simulation-campaign guard intact.
