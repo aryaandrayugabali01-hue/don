@@ -1,0 +1,55 @@
+name: Deploy DonasiKita Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "DonasiKita-main.zip"
+      - "cloudflare/worker/**"
+      - "cloudflare/wrangler.jsonc"
+      - ".github/workflows/deploy-donasikita-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: donasikita-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, verify, and deploy production Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: "67d2069a9ae076d3ce63a9aca629ea8b"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check deployment credential
+        shell: bash
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+
+      - name: Install Worker dependencies
+        working-directory: cloudflare/worker
+        run: npm install --ignore-scripts
+
+      - name: Build ZIP assets and run integration checks
+        working-directory: cloudflare/worker
+        run: npm run check
+
+      - name: Deploy Worker and static assets
+        working-directory: cloudflare/worker
+        run: npx wrangler deploy --config ../wrangler.jsonc
